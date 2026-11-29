@@ -368,17 +368,59 @@ function extractJsonArrayFromText(rawText) {
     return null;
   };
 
+  // 1) Try direct parse
   try {
     const direct = tryParse(cleaned);
     if (direct) return direct;
   } catch (_) {}
 
+  // 2) Extract from first '[' to last ']'
   const firstArr = cleaned.indexOf("[");
   const lastArr = cleaned.lastIndexOf("]");
   if (firstArr !== -1 && lastArr > firstArr) {
     const slice = cleaned.slice(firstArr, lastArr + 1).replace(/,\s*([}\]])/g, "$1");
-    const arr = tryParse(slice);
-    if (arr) return arr;
+    try {
+      const arr = tryParse(slice);
+      if (arr) return arr;
+    } catch (_) {}
+  }
+
+  // 3) PARTIAL SALVAGE: response was truncated mid-JSON — extract each complete {...} object individually
+  if (firstArr !== -1) {
+    const partial = cleaned.slice(firstArr);
+    const salvaged = [];
+    let depth = 0;
+    let objStart = -1;
+    let inString = false;
+    let escape = false;
+
+    for (let i = 0; i < partial.length; i++) {
+      const ch = partial[i];
+
+      if (escape) { escape = false; continue; }
+      if (ch === "\\" && inString) { escape = true; continue; }
+      if (ch === "\"") { inString = !inString; continue; }
+      if (inString) continue;
+
+      if (ch === "{") {
+        if (depth === 0) objStart = i;
+        depth++;
+      } else if (ch === "}") {
+        depth--;
+        if (depth === 0 && objStart !== -1) {
+          try {
+            const obj = JSON.parse(partial.slice(objStart, i + 1));
+            if (obj && typeof obj === "object" && obj.q) salvaged.push(obj);
+          } catch (_) {}
+          objStart = -1;
+        }
+      }
+    }
+
+    if (salvaged.length > 0) {
+      console.warn(`JSON truncation detected — salvaged ${salvaged.length} complete item(s) from partial response.`);
+      return salvaged;
+    }
   }
 
   throw new Error("Could not parse JSON array from model response");
@@ -399,7 +441,7 @@ async function callGeminiFast({ apiKey, prompt, timeoutMs = 20000 }) {
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: {
             temperature: 0.55,
-            maxOutputTokens: 8192,
+            maxOutputTokens: 16384,
             responseMimeType: "application/json"
           }
         })
@@ -441,7 +483,7 @@ async function callOpenAIFast({ apiKey, prompt, models = OPENAI_FAST_MODELS, tim
         body: JSON.stringify({
           model,
           temperature: 0.6,
-          max_tokens: 8192,
+          max_tokens: 16384,
           messages: [{ role: "user", content: prompt }]
         })
       });
@@ -770,7 +812,7 @@ async function generateQuestionBankPreview({
     const collected = [];
 
     const runCall = async (batchPlan, reqQty, forceNumericalOnly = false, forceVisualHint = false) => {
-      const bufferQty = Math.min(18, Math.max(reqQty, Math.ceil(reqQty * 1.35)));
+      const bufferQty = Math.min(11, Math.max(reqQty, Math.ceil(reqQty * 1.3)));
       const bufferedPlan = batchPlan.map(p => ({ ...p }));
       let extraLeft = bufferQty - reqQty;
       let bIdx = 0;
@@ -984,8 +1026,8 @@ RETURN ONLY A RAW JSON ARRAY (NO markdown fences):
       return acceptBankItems(rawArray, isAchiever, minWords, maxWords, collected);
     };
 
-    // Split into chunks of <= 14 (buffered up to 18) and run in bounded parallel pairs
-    const MAX_PER_CALL = 14;
+    // Split into chunks of <= 8 (buffered up to 11) — smaller chunks prevent JSON truncation with large SVGs
+    const MAX_PER_CALL = 8;
     const basePlan = buildTopicPlan(selectedTopics, targetQty);
     const activeTopics = basePlan.filter(p => p.qty > 0);
 
