@@ -8599,7 +8599,7 @@ window.appendStudyContent = async function() {
         // This is the most robust way to prevent race conditions or overwrites.
         await runTransaction(db, async (transaction) => {
             const docSnap = await transaction.get(docRef);
-            
+
             let finalContent = newContent;
             // Check if the document exists and has content.
             if (docSnap.exists() && docSnap.data().htmlContent) {

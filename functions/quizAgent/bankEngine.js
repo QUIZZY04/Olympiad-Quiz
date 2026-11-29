@@ -23,6 +23,7 @@ const {
   callOpenAIRaw,
   callAIRaw
 } = require("./geminiEngine");
+const { renderStructuredDiagram } = require("./diagramEngine");
 
 const IGKO_BY_CLASS = {
   1: [{ code: "G01", name: "Me and My Surroundings" }, { code: "G02", name: "Plants and Animals" }, { code: "G03", name: "India and the World" }, { code: "G04", name: "Science and Technology" }, { code: "G05", name: "Language and Literature" }, { code: "G06", name: "Earth and Its Environment" }, { code: "G07", name: "Sports" }, { code: "G08", name: "Math Fun" }, { code: "G09", name: "Life Skills" }, { code: "G10", name: "Current Affairs" }],
@@ -302,14 +303,30 @@ function normalizeBankItem(raw, {
   const hint = String(raw.hint || "").trim();
   const sol = String(raw.sol || raw.solution || raw.explanation || `Correct option is: ${o[a]}`).trim();
 
-  let svgData = String(raw.svg_data || "").trim();
-  if (svgData) {
-    if (!isPlausibleSvg(svgData)) {
-      throw new Error(`Item ${index + 1} has invalid or empty SVG markup.`);
+  // Prefer the deterministic renderer whenever the model returned a
+  // structured `diagram` object (clock/rectangle/pathway/triangle/
+  // bar_graph) - this produces a guaranteed-in-bounds, correctly-labeled
+  // SVG from real geometry/trigonometry instead of trusting freehand
+  // coordinates. Only fall back to the model's own freehand `svg_data`
+  // when there's no `diagram` field, or its type/params don't match one
+  // of the templated archetypes (e.g. a science circuit or symmetry
+  // diagram) - never silently drop a diagram the question depends on.
+  let svgData = "";
+  const structuredSvg = renderStructuredDiagram(raw.diagram);
+  if (structuredSvg) {
+    svgData = structuredSvg;
+  } else {
+    svgData = String(raw.svg_data || "").trim();
+    if (svgData) {
+      if (!isPlausibleSvg(svgData)) {
+        throw new Error(`Item ${index + 1} has invalid or empty SVG markup.`);
+      }
+      svgData = ensureSvgViewBox(svgData);
+    } else if (raw.diagram && raw.diagram.type) {
+      throw new Error(`Item ${index + 1} declared diagram type "${raw.diagram.type}" with params that failed to render, and no freehand svg_data fallback was provided.`);
+    } else if (questionNeedsDiagram(q, "")) {
+      throw new Error(`Item ${index + 1} references a visual/figure/diagram but neither diagram params nor svg_data were provided.`);
     }
-    svgData = ensureSvgViewBox(svgData);
-  } else if (questionNeedsDiagram(q, "")) {
-    throw new Error(`Item ${index + 1} references a visual/figure/diagram but svg_data is empty.`);
   }
 
   let subType = String(raw.sub_type || "").trim().toUpperCase();
@@ -622,12 +639,24 @@ Return ONLY raw JSON array:
     }
   }
 
-  // Tie-break disputed questions with highest-accuracy provider available
+  // Tie-break disputed questions with highest-accuracy provider available.
+  // Chunked and run 4-at-a-time in parallel via Promise.all, same pattern
+  // the main cross-verify pass above already uses - this loop previously
+  // awaited one chunk at a time in strict sequence for no real reason
+  // (each chunk's tie-break is independent of every other chunk's), which
+  // made disputes a serial bottleneck especially on larger batches where
+  // the ~30% historical dispute rate means dozens of chunks to resolve.
   if (disputed.length > 0) {
     const tieProvider = openAIKey ? "openai" : "gemini";
+    const disputedChunks = [];
     for (let i = 0; i < disputed.length; i += CHUNK_SIZE) {
-      const chunk = disputed.slice(i, i + CHUNK_SIZE);
-      const tiePrompt = `You are the Chief Olympiad Referee resolving an answer-key dispute for ${subject}.
+      disputedChunks.push(disputed.slice(i, i + CHUNK_SIZE));
+    }
+
+    for (let cIdx = 0; cIdx < disputedChunks.length; cIdx += 4) {
+      const batch = disputedChunks.slice(cIdx, cIdx + 4);
+      await Promise.all(batch.map(async (chunk) => {
+        const tiePrompt = `You are the Chief Olympiad Referee resolving an answer-key dispute for ${subject}.
 Two earlier checks disagreed. Solve each question carefully step-by-step and output the exact undisputed correct letter.
 
 ${chunk.map((d, idx) => `${idx + 1}. [id: ${d.item.id}]\n${d.item.q}${d.item.svg_data ? `\n[Accompanying SVG Diagram: ${d.item.svg_data.slice(0, 1200)}]` : ""}\nA) ${d.item.o[0]}\nB) ${d.item.o[1]}\nC) ${d.item.o[2]}\nD) ${d.item.o[3]}`).join("\n\n")}
@@ -635,45 +664,46 @@ ${chunk.map((d, idx) => `${idx + 1}. [id: ${d.item.id}]\n${d.item.q}${d.item.svg
 Return ONLY a raw JSON array:
 [{"id":"<exact id>","correct_option":"A"|"B"|"C"|"D","reason":"Concise proof"}]`;
 
-      try {
-        const raw = await callSpecificProvider({
-          provider: tieProvider,
-          openAIKey,
-          geminiKey,
-          prompt: tiePrompt
-        });
-        const byId = new Map(chunk.map(d => [d.item.id, d]));
-        for (const entry of raw) {
-          const d = byId.get(entry?.id);
-          if (!d) continue;
-          const tieIdx = ANSWER_LETTERS.indexOf(String(entry.correct_option || "").trim().toUpperCase());
-          if (tieIdx === -1) continue;
+        try {
+          const raw = await callSpecificProvider({
+            provider: tieProvider,
+            openAIKey,
+            geminiKey,
+            prompt: tiePrompt
+          });
+          const byId = new Map(chunk.map(d => [d.item.id, d]));
+          for (const entry of raw) {
+            const d = byId.get(entry?.id);
+            if (!d) continue;
+            const tieIdx = ANSWER_LETTERS.indexOf(String(entry.correct_option || "").trim().toUpperCase());
+            if (tieIdx === -1) continue;
 
-          if (tieIdx === d.item.a) {
-            d.item.verificationStatus = "verified";
-            d.item.verificationNote = `Tie-break (${tieProvider}) confirmed original answer ${ANSWER_LETTERS[tieIdx]}.`;
-            d.item.autoSelect = true;
-          } else if (tieIdx === d.verifier.index) {
-            d.item.a = tieIdx;
-            if (entry.reason) {
-              d.item.sol = `${entry.reason} (Verified option: ${d.item.o[tieIdx]})`;
+            if (tieIdx === d.item.a) {
+              d.item.verificationStatus = "verified";
+              d.item.verificationNote = `Tie-break (${tieProvider}) confirmed original answer ${ANSWER_LETTERS[tieIdx]}.`;
+              d.item.autoSelect = true;
+            } else if (tieIdx === d.verifier.index) {
+              d.item.a = tieIdx;
+              if (entry.reason) {
+                d.item.sol = `${entry.reason} (Verified option: ${d.item.o[tieIdx]})`;
+              }
+              d.item.verificationStatus = "corrected";
+              d.item.verificationNote = `Verifier (${d.verifier.provider}) & tie-break (${tieProvider}) corrected answer to ${ANSWER_LETTERS[tieIdx]}.`;
+              d.item.autoSelect = true;
+            } else {
+              d.item.verificationStatus = "needs_review";
+              d.item.verificationNote = `Dispute (Orig: ${ANSWER_LETTERS[d.item.a]}, Verifier: ${ANSWER_LETTERS[d.verifier.index]}, Referee: ${ANSWER_LETTERS[tieIdx]}). Check manually.`;
+              d.item.autoSelect = false;
             }
-            d.item.verificationStatus = "corrected";
-            d.item.verificationNote = `Verifier (${d.verifier.provider}) & tie-break (${tieProvider}) corrected answer to ${ANSWER_LETTERS[tieIdx]}.`;
-            d.item.autoSelect = true;
-          } else {
-            d.item.verificationStatus = "needs_review";
-            d.item.verificationNote = `Dispute (Orig: ${ANSWER_LETTERS[d.item.a]}, Verifier: ${ANSWER_LETTERS[d.verifier.index]}, Referee: ${ANSWER_LETTERS[tieIdx]}). Check manually.`;
-            d.item.autoSelect = false;
           }
+        } catch (err) {
+          chunk.forEach(d => {
+            d.item.verificationStatus = "needs_review";
+            d.item.verificationNote = `Disputed (${ANSWER_LETTERS[d.item.a]} vs ${ANSWER_LETTERS[d.verifier.index]}); tie-break error.`;
+            d.item.autoSelect = false;
+          });
         }
-      } catch (err) {
-        chunk.forEach(d => {
-          d.item.verificationStatus = "needs_review";
-          d.item.verificationNote = `Disputed (${ANSWER_LETTERS[d.item.a]} vs ${ANSWER_LETTERS[d.verifier.index]}); tie-break error.`;
-          d.item.autoSelect = false;
-        });
-      }
+      }));
     }
 
     // Any remaining disputed items whose tie-break response missed their ID
@@ -762,7 +792,12 @@ async function generateQuestionBankPreview({
   const olympiadName = BANK_OLYMPIAD_CODES[sub] || subMeta.olympiad || subMeta.name;
 
   async function acceptBankItems(rawArray, isAchiever, minWords, maxWords, currentList) {
-    const accepted = [];
+    // Pass 1: normalize + local (in-memory) dedup only - no Firestore
+    // round trips in this loop. Reservation into seenFingerprints/
+    // seenTokenSets still happens synchronously per item, same as before,
+    // to avoid races against other chunks running concurrently via
+    // Promise.all elsewhere in this module.
+    const candidates = [];
     for (let i = 0; i < rawArray.length; i++) {
       let item;
       try {
@@ -774,7 +809,7 @@ async function generateQuestionBankPreview({
           isAchiever,
           minWords,
           maxWords,
-          index: currentList.length + accepted.length
+          index: currentList.length + candidates.length
         });
       } catch (err) {
         console.warn("Skipped bank item:", err.message);
@@ -788,21 +823,30 @@ async function generateQuestionBankPreview({
       const isNearDup = seenTokenSets.some(existing => tokenJaccardSimilarity(tokSet, existing) >= 0.72);
       if (isNearDup) continue;
 
-      // Reserve immediately before async Firestore lookup to avoid races under Promise.all
+      // Reserve immediately (synchronously) to avoid races under Promise.all
       seenFingerprints.add(fp);
       seenTokenSets.push(tokSet);
 
-      if (db) {
-        try {
-          const fpSnap = await db.collection("quiz_question_fingerprints").doc(`c${c}_${sub}_${fp}`).get();
-          if (fpSnap.exists) continue;
-        } catch (_) {}
-      }
-
       item._fingerprint = fp;
-      accepted.push(item);
+      candidates.push(item);
     }
-    return accepted;
+
+    if (candidates.length === 0 || !db) return candidates;
+
+    // Pass 2: ONE batched Firestore read for every candidate's fingerprint
+    // doc, instead of a separate awaited .get() per item (that was the
+    // single largest fixable source of generation latency - for a batch
+    // of N candidates it was N sequential network round trips).
+    try {
+      const refs = candidates.map(item =>
+        db.collection("quiz_question_fingerprints").doc(`c${c}_${sub}_${item._fingerprint}`)
+      );
+      const snaps = await db.getAll(...refs);
+      return candidates.filter((_, idx) => !snaps[idx].exists);
+    } catch (err) {
+      console.warn("Batched fingerprint-history lookup failed, accepting candidates without cross-history dedup for this batch:", err.message);
+      return candidates;
+    }
   }
 
   async function generateSectionBatch(targetQty, isAchiever) {
@@ -835,23 +879,30 @@ async function generateQuestionBankPreview({
       const visualTopicsInPlan = bufferedPlan.filter(p => isVisualTopic(sub, p.code, p.name));
       const hasVisualTopics = visualTopicsInPlan.length > 0 || forceVisualHint;
 
-      const SVG_TEMPLATES = `SVG STRICT RULES — viewBox="0 0 360 220". CRITICAL: ALL elements MUST fit within x:15–345, y:15–205. NEVER draw shapes that extend beyond these bounds.
-CLOCK: circle cx=180 cy=110 r=85 (not larger!). Place all 12 hour numbers at correct positions: 12→(180,32), 1→(222,44), 2→(252,74), 3→(265,112), 4→(252,150), 5→(222,180), 6→(180,192), 7→(138,180), 8→(108,150), 9→(95,112), 10→(108,74), 11→(138,44). Center dot circle r=5. Hour hand stroke-width=5 (shorter), Minute hand stroke-width=3 (longer toward 12). Show time text at bottom y=210. NO cm/m radius labels on clocks.
-RECT/SQUARE: Keep rectangle within x:50–310, y:40–180 max. Vertex A(top-left) B(top-right) C(bottom-right) D(bottom-left) labels offset 10px outside corners. Dimension label on TOP (y=30, red text "W cm") and RIGHT SIDE (x=330, red text "H cm"). Right-angle box marker at corner A.
-TRIANGLE: Keep all points within x:30–330, y:20–195. Vertex labels offset outside. Angle arc near each vertex, degree text. Side length label at midpoint of each edge.
-LINE OF SYMMETRY: Shape fully inside bounds. Dashed blue line (stroke-dasharray="8 4") with "Line of Symmetry" / "L₁" text. Each extra symmetry line in purple.
-PATHWAY (two nested rectangles): Outer rect = garden+pathway (larger, light green fill #bbf7d0). Inner rect = garden only (blue fill #bfdbfe). Arrow showing "1 m" gap between them on one side. Label outer: "Garden + Pathway" and inner: "Garden". Show outer dimensions (L+2w) × (W+2w) and inner L×W.
-BAR GRAPH: Axes from x:50,y:180 to x:330. Title at y:15. Values above bars, category names below x-axis. Rotated Y-axis label.
-SCIENCE: Leader lines from parts to text labels placed outside the diagram area.
-ALL DIAGRAMS: colored fills (not transparent), contrasting stroke. Font-size≥13 for all text, fill="#0f172a". Use EXACT numbers from the question. NO elements outside x:10–350, y:10–210.`;
+      // For the common diagram archetypes, we deliberately do NOT ask the
+      // model to hand-draw SVG coordinates at all - freehand coordinate
+      // geometry from text instructions is unreliable, however precisely
+      // worded (this replaced several earlier rounds of exactly that).
+      // Instead the model reports the plain numbers the question is
+      // already about, and diagramEngine.js renders the real SVG from
+      // those numbers deterministically (true trigonometry for a clock's
+      // hands, true proportional scaling for a rectangle/pathway, the law
+      // of cosines for a triangle) - guaranteed in-bounds and correctly
+      // labeled, since it's computed, not guessed.
+      const DIAGRAM_SCHEMA_GUIDE = `STRUCTURED DIAGRAM FIELD — use "diagram" (NOT svg_data) whenever the question matches one of these archetypes. Report ONLY the real numbers from the question - never coordinates:
+- Clock/time questions: "diagram": {"type":"clock","hour":<0-12>,"minute":<0-59>}
+- Rectangle/square with given dimensions: "diagram": {"type":"rectangle","width":<number>,"height":<number>,"unit":"cm"|"m"|etc,"showDiagonal":false} (use "type":"square" if width=height)
+- Garden/path/border word problems (two nested rectangles): "diagram": {"type":"pathway","innerLength":<number>,"innerWidth":<number>,"pathWidth":<number>,"unit":"m"|etc,"innerLabel":"Garden","outerLabel":"Garden + Pathway"}
+- Triangle with given side lengths: "diagram": {"type":"triangle","a":<number>,"b":<number>,"c":<number>} (or, for a right triangle given base/height instead of all 3 sides: {"type":"triangle","base":<number>,"height":<number>})
+- Bar graph / data-handling questions: "diagram": {"type":"bar_graph","title":"...","unit":"","categories":[{"name":"...","value":<number>}, ...]} (2-8 categories)
+If the question needs a diagram that is NOT one of these 5 types (e.g. a science circuit, a line of symmetry, a number line, a Venn diagram, a pictograph), fall back to a freehand "svg_data": "<svg viewBox=\\"0 0 360 220\\">...</svg>" instead, keeping every element within x:15-345, y:15-205, with font-size>=13 and contrasting fills. Never set BOTH "diagram" and "svg_data" on the same question - use exactly one, matching whichever this question actually needs. Leave both empty/absent only for purely abstract/algebraic questions with no visual at all.`;
 
       const visualInstruction = hasVisualTopics
-        ? `6. SVG DIAGRAMS — MANDATORY FOR: ${visualTopicsInPlan.map(v => `${v.code}(${v.name})`).join(", ") || "geometry/measurement/data/science"}.
-   Every visual question MUST include a correct, fully-labelled <svg viewBox="0 0 360 220"> in "svg_data".
-   ${SVG_TEMPLATES}
-   NEVER write "refer to figure" without a valid <svg>...</svg> in svg_data.`
-        : `6. SVG DIAGRAMS: Include a labelled SVG for any question involving shapes, measurement, graphs, data, circuits, organisms, or patterns. svg_data:"" only for purely abstract/algebraic questions.
-   ${SVG_TEMPLATES}`;
+        ? `6. DIAGRAMS — MANDATORY FOR: ${visualTopicsInPlan.map(v => `${v.code}(${v.name})`).join(", ") || "geometry/measurement/data/science"}.
+   Every visual question in this batch MUST include either a "diagram" object or a freehand "svg_data" SVG - never describe a figure without attaching one.
+   ${DIAGRAM_SCHEMA_GUIDE}`
+        : `6. DIAGRAMS: Include a "diagram" (preferred) or freehand "svg_data" for any question involving shapes, measurement, graphs, data, circuits, organisms, or patterns. Leave both absent/empty only for purely abstract/algebraic questions.
+   ${DIAGRAM_SCHEMA_GUIDE}`;
 
       const numericalInstruction = sub === "maths"
         ? `4. NUMERICAL CALCULATION REQUIREMENT: At least ${numericalMin} of ${bufferQty} questions MUST be calculation/numerical problems involving numbers, units, equations, measurements, ratios, or multi-step arithmetic (not pure definitions).`
@@ -887,6 +938,7 @@ RETURN ONLY A RAW JSON ARRAY (NO markdown fences):
     "subject": "${sub}",
     "topic": "${bufferedPlan[0].code}",
     "q": "Question text strictly between ${minWords} and ${maxWords} words...",
+    "diagram": null,
     "svg_data": "",
     "o": ["Option 1", "Option 2", "Option 3", "Option 4"],
     "a": 0,
