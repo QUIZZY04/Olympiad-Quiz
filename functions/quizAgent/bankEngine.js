@@ -52,7 +52,7 @@ function getTopicsForBank(classNum, subject) {
   return getTopicsForClass(c, sub);
 }
 
-const VISUAL_TOPIC_REGEX = /shape|geometr|triangle|quadrilateral|circle|polygon|symmetry|solid|angle|lines|perimeter|area|volume|mensuration|pictograph|bar graph|data handling|graph|coordinate|time|clock|calendar|measurement|length|weight|fraction|pattern|mirror|water image|paper folding|cube|dice|figure matrix|venn|spatial|grouping|trigonometry|electricity|circuit|light|reflection|refraction|magnet|motion|eye/i;
+const VISUAL_TOPIC_REGEX = /shape|geometr|triangle|quadrilateral|circle|polygon|symmetry|solid|angle|lines|perimeter|area|volume|mensuration|pictograph|bar graph|data handling|graph|coordinate|time|clock|calendar|measurement|length|weight|fraction|pattern|mirror|water image|paper folding|cube|dice|figure matrix|venn|spatial|grouping|trigonometry|electricity|circuit|light|reflection|refraction|magnet|motion|eye|force|pressure|pulley|lever|number line|place value|roman|addition|subtraction|multiplication|division|money|temperature|map|direction|plant|cell|food chain|digestive|respiratory|skeleton|teeth|seed|leaf|root|stem|habitat|ecosystem|weather|soil|rock|shadow|rainbow|sound|heat|energy|machine|transport|body part|organ/i;
 
 function isVisualTopic(subject, topicCode, topicName) {
   if (String(subject || "").toLowerCase() === "english") return false;
@@ -788,9 +788,30 @@ async function generateQuestionBankPreview({
         : computeTypeQuota(bufferQty, { SCQ: 0.6, SBQ: 0.2, ARQ: 0.2 });
 
       const visualTopicsInPlan = bufferedPlan.filter(p => isVisualTopic(sub, p.code, p.name));
-      const visualInstruction = visualTopicsInPlan.length > 0 || forceVisualHint
-        ? `6. SVG DIAGRAMS (MANDATORY FOR VISUAL TOPICS): Topics like ${visualTopicsInPlan.map(v => `${v.code} (${v.name})`).join(", ") || "geometry/graphs/clocks/patterns/circuits"} MUST include clear, crisp, labelled inline <svg viewBox="0 0 360 220" xmlns="http://www.w3.org/2000/svg">...</svg> diagrams in "svg_data" whenever visual reasoning applies (aim for at least 50% with diagrams in visual topics). Draw all angles, lengths, numbers, shapes, grid lines, clock hands, or circuit symbols cleanly inside svg_data with readable dark text (#0f172a). NEVER reference a "figure/diagram/chart/graph/picture below" without putting valid <svg>...</svg> in "svg_data". Leave "svg_data": "" only for purely textual problems.`
-        : `6. SVG DIAGRAMS: Leave "svg_data": "" unless a geometric figure, data chart, circuit, or visual pattern genuinely makes the question stronger (and if referenced, svg_data MUST contain valid <svg viewBox="0 0 360 220" xmlns="http://www.w3.org/2000/svg">...</svg>).`;
+      const hasVisualTopics = visualTopicsInPlan.length > 0 || forceVisualHint;
+
+      const SVG_LABELING_SPEC = `SVG DIAGRAM LABELING RULES (MANDATORY — unlabeled SVGs are rejected):
+   a) DIMENSIONS: Every length, side, radius, diameter, height, base MUST have a <text> label showing the value WITH UNIT (e.g., "9 cm", "7 m", "3.5 kg"). Place labels adjacent to the measurement line/arrow.
+   b) ANGLES: Every angle MUST be marked with an arc and a <text> label showing degrees (e.g., "60°", "90°", "∠ABC = 45°").
+   c) LINES OF SYMMETRY: Draw as dashed lines (stroke-dasharray="6 3") in blue (#1d4ed8) and label each with a <text> "Line of Symmetry" or "L₁", "L₂".
+   d) SHAPE VERTICES: Label key vertices with capital letters (A, B, C, D) using <text> elements in dark color (#0f172a).
+   e) CLOCK DIAGRAMS: Show all 12 hour numbers, minute markings, and label the hands "Hour Hand" and "Minute Hand".
+   f) CIRCUIT DIAGRAMS: Label every component (battery: "V", resistor: "R Ω", bulb: "bulb", switch: "S").
+   g) GRAPHS/BAR CHARTS: Label both axes with titles and unit values. Every bar/data point must have its value shown.
+   h) PATTERNS/SEQUENCES: Number each shape/figure (1, 2, 3, 4) and add a "?" label for the missing item.
+   i) SCIENCE DIAGRAMS (cells, plants, organs): Label all parts using short leader lines (<line>) from the part to a <text> label.
+   j) FONT: All <text> elements: font-size="13" or larger, fill="#0f172a" (near-black), font-family="Arial, sans-serif". Do NOT use tiny or white text.
+   k) BACKGROUND: Use white (#ffffff) or very light (#f8fafc) background. Shapes: use distinct fill colors (e.g., #fca5a5 for red, #93c5fd for blue, #86efac for green) so they stand out.
+   l) VIEWBOX: Always use viewBox="0 0 360 220". Keep all elements inside x:10–350, y:10–210.`;
+
+      const visualInstruction = hasVisualTopics
+        ? `6. SVG DIAGRAMS — MANDATORY FOR THESE TOPICS: ${visualTopicsInPlan.map(v => `${v.code}(${v.name})`).join(", ") || "geometry/measurement/data/science"}.
+   REQUIREMENT: Every question on a visual topic MUST include a correct, clearly labelled SVG diagram in "svg_data". Aim for 100% SVG coverage on visual topics — only skip if the question is purely abstract/algebraic with zero visual element.
+   ${SVG_LABELING_SPEC}
+   NEVER write "refer to figure below" or "as shown in diagram" without a valid <svg>...</svg> in svg_data.`
+        : `6. SVG DIAGRAMS: Include a correctly labelled inline SVG diagram in "svg_data" for ANY question involving shapes, measurement, graphs, data, circuits, organisms, body parts, number lines, or patterns. Leave svg_data: "" only for questions that are purely textual/algebraic with zero visual element.
+   When included:
+   ${SVG_LABELING_SPEC}`;
 
       const numericalInstruction = sub === "maths"
         ? `4. NUMERICAL CALCULATION REQUIREMENT: At least ${numericalMin} of ${bufferQty} questions MUST be calculation/numerical problems involving numbers, units, equations, measurements, ratios, or multi-step arithmetic (not pure definitions).`
