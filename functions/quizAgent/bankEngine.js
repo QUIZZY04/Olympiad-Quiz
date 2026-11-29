@@ -217,7 +217,7 @@ async function loadExistingDedupeContext(db, classNum, subject, selectedTopicCod
     const snap = await db.collection("questions")
       .where("class", "==", clsStr)
       .where("subject", "==", subject)
-      .limit(600)
+      .limit(800)
       .get();
 
     snap.forEach(docSnap => {
@@ -507,7 +507,9 @@ async function generateQuestionBankPreview({
   customMinWords = null,
   customMaxWords = null,
   preferredProvider = "auto", // "auto" | "gemini" | "openai"
-  crossVerify = true
+  crossVerify = true,
+  excludeFingerprints = [],
+  excludeStems = []
 }) {
   const c = parseInt(classNum, 10);
   const sub = String(subject || "maths").toLowerCase();
@@ -523,7 +525,7 @@ async function generateQuestionBankPreview({
     throw new Error(`No matching topics found for Class ${c} ${sub}.`);
   }
 
-  const totalTarget = Math.min(Math.max(parseInt(count, 10) || 10, 1), 30);
+  const totalTarget = Math.min(Math.max(parseInt(count, 10) || 10, 1), 200);
   let regTarget = 0;
   let achTarget = 0;
   if (mode === "regular") {
@@ -547,6 +549,17 @@ async function generateQuestionBankPreview({
   const { seenFingerprints, seenTokenSets, avoidStems } = await loadExistingDedupeContext(
     db, c, sub, selectedTopics.map(t => t.code)
   );
+  if (Array.isArray(excludeFingerprints)) {
+    excludeFingerprints.forEach(fp => { if (fp) seenFingerprints.add(String(fp)); });
+  }
+  if (Array.isArray(excludeStems)) {
+    excludeStems.forEach(st => {
+      const s = String(st || "").trim();
+      if (!s) return;
+      seenTokenSets.push(tokenizeNormalized(s));
+      if (avoidStems.length < 30) avoidStems.unshift(s.slice(0, 90));
+    });
+  }
 
   const subMeta = BANK_SUBJECT_DETAILS[sub] || { name: sub, olympiad: "Olympiad", codePrefix: "Q" };
   const olympiadName = BANK_OLYMPIAD_CODES[sub] || subMeta.olympiad || subMeta.name;
@@ -744,7 +757,8 @@ RETURN ONLY A RAW JSON ARRAY (NO markdown fences):
     });
   }
 
-  // Strip internal `_fingerprint` before sending preview JSON to Admin UI
+  // Extract fingerprints for cross-wave dedup and strip `_fingerprint` before returning preview items
+  const generatedFingerprints = allItems.map(q => q._fingerprint).filter(Boolean);
   const cleanPreviewItems = allItems.map(({ _fingerprint, ...rest }) => rest);
 
   const answerDistribution = { A: 0, B: 0, C: 0, D: 0 };
@@ -759,6 +773,7 @@ RETURN ONLY A RAW JSON ARRAY (NO markdown fences):
     subject: sub,
     generatorProvider,
     items: cleanPreviewItems,
+    fingerprints: generatedFingerprints,
     stats: {
       total: cleanPreviewItems.length,
       regularCount: cleanPreviewItems.filter(q => !q.isAchiever).length,

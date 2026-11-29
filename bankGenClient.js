@@ -72,11 +72,11 @@
       .filter(Boolean);
   }
 
-  function getCallable(name) {
+  function getCallable(name, timeoutMs = 540000) {
     if (!window.firebaseFunctions || !window.firebaseHttpsCallable) {
       throw new Error("Firebase Functions SDK is not initialized yet.");
     }
-    return window.firebaseHttpsCallable(window.firebaseFunctions, name);
+    return window.firebaseHttpsCallable(window.firebaseFunctions, name, { timeout: timeoutMs });
   }
 
   function getTopicsForClassSub(classNum, subject) {
@@ -247,14 +247,31 @@
     const customMinWords = minVal ? parseInt(minVal, 10) : null;
     const customMaxWords = maxVal ? parseInt(maxVal, 10) : null;
 
-    const tasks = [];
+    const WAVE_SIZE = 25;
+    const waves = [];
     for (const c of classes) {
       for (const s of subjects) {
-        tasks.push({ classNum: c, subject: s, topicCodes });
+        let remaining = count;
+        let waveIdx = 1;
+        const totalWavesForTask = Math.ceil(count / WAVE_SIZE);
+        while (remaining > 0) {
+          const waveQty = Math.min(WAVE_SIZE, remaining);
+          waves.push({
+            classNum: c,
+            subject: s,
+            topicCodes,
+            waveQty,
+            waveIdx,
+            totalWavesForTask
+          });
+          remaining -= waveQty;
+          waveIdx++;
+        }
       }
     }
 
-    if (tasks.length > 10 && !confirm(`You selected ${tasks.length} batches (${tasks.length * count} questions). This runs sequentially to verify every answer cleanly. Continue?`)) {
+    const totalRequested = classes.length * subjects.length * count;
+    if (totalRequested > 200 && !confirm(`You are generating ${totalRequested} questions across ${classes.length} class(es) × ${subjects.length} subject(s) (${waves.length} waves of ≤${WAVE_SIZE}). Continue?`)) {
       return;
     }
 
@@ -263,30 +280,45 @@
 
     stagedItems = [];
     renderPreview();
-    setBankProgress(2, `Starting ${tasks.length} batch(es)...`);
-    appendBankLog(`Starting generation (${tasks.length} batch(es) × ${count} Qs | Mode: ${mode} | Cross-Verify: ${crossVerify ? "Gemini ↔ ChatGPT" : "Off"})`, "info");
+    setBankProgress(2, `Starting ${waves.length} wave(s) for ${totalRequested} question(s)...`);
+    appendBankLog(`Starting generation (${totalRequested} Qs in ${waves.length} wave(s) of ≤${WAVE_SIZE} | Mode: ${mode} | Cross-Verify: ${crossVerify ? "Gemini ↔ ChatGPT" : "Off"})`, "info");
+
+    const seenWaveFingerprints = new Map(); // classNum_subject -> string[]
+    const seenWaveStems = new Map(); // classNum_subject -> string[]
 
     try {
-      const fn = getCallable("generateQuestionBankPreview");
-      for (let i = 0; i < tasks.length; i++) {
-        const t = tasks[i];
-        setBankProgress(Math.round((i / tasks.length) * 100), `Generating Class ${t.classNum} ${t.subject} (${i + 1}/${tasks.length})...`);
-        appendBankLog(`⏳ Class ${t.classNum} ${t.subject}: Generating, checking word counts/SVGs & blind-verifying...`, "info");
+      const fn = getCallable("generateQuestionBankPreview", 540000);
+      for (let i = 0; i < waves.length; i++) {
+        const w = waves[i];
+        const csKey = `${w.classNum}_${w.subject}`;
+        const waveTag = w.totalWavesForTask > 1 ? ` [Wave ${w.waveIdx}/${w.totalWavesForTask}]` : "";
+        setBankProgress(Math.round((i / waves.length) * 100), `Generating Class ${w.classNum} ${w.subject}${waveTag} (${stagedItems.length}/${totalRequested} ready)...`);
+        appendBankLog(`⏳ Class ${w.classNum} ${w.subject}${waveTag}: Generating ${w.waveQty} Qs, validating & cross-verifying...`, "info");
 
         const res = await fn({
-          classNum: t.classNum,
-          subject: t.subject,
-          topicCodes: t.topicCodes,
-          count,
+          classNum: w.classNum,
+          subject: w.subject,
+          topicCodes: w.topicCodes,
+          count: w.waveQty,
           mode,
           customMinWords,
           customMaxWords,
           preferredProvider,
-          crossVerify
+          crossVerify,
+          excludeFingerprints: seenWaveFingerprints.get(csKey) || [],
+          excludeStems: (seenWaveStems.get(csKey) || []).slice(-30)
         });
 
         const payload = res.data || {};
         const newItems = Array.isArray(payload.items) ? payload.items : [];
+        const newFps = Array.isArray(payload.fingerprints) ? payload.fingerprints : [];
+
+        const prevFps = seenWaveFingerprints.get(csKey) || [];
+        seenWaveFingerprints.set(csKey, [...prevFps, ...newFps]);
+
+        const prevStems = seenWaveStems.get(csKey) || [];
+        seenWaveStems.set(csKey, [...prevStems, ...newItems.map(x => String(x.q || "").slice(0, 90))]);
+
         newItems.forEach(item => {
           item._selected = item.autoSelect !== false;
           stagedItems.push(item);
@@ -294,7 +326,7 @@
 
         const st = payload.stats || {};
         appendBankLog(
-          `✅ Class ${t.classNum} ${t.subject}: ${newItems.length} Qs staged (Verified: ${st.verifiedCount || 0}, Corrected: ${st.correctedCount || 0}, Review: ${st.needsReviewCount || 0}, Numerical: ${st.numericalCount || 0}, SVG: ${st.svgCount || 0})`,
+          `✅ Class ${w.classNum} ${w.subject}${waveTag}: +${newItems.length} Qs (Verified: ${st.verifiedCount || 0}, Corrected: ${st.correctedCount || 0}, Review: ${st.needsReviewCount || 0}, Numerical: ${st.numericalCount || 0}, SVG: ${st.svgCount || 0})`,
           st.needsReviewCount > 0 ? "warn" : "success"
         );
         renderPreview();
@@ -558,12 +590,18 @@
     if (pubBtn) { pubBtn.disabled = true; pubBtn.innerText = "⏳ Publishing to Firebase..."; }
 
     try {
-      const fn = getCallable("publishQuestionBankBatch");
+      const fn = getCallable("publishQuestionBankBatch", 540000);
       const cleanPayload = selected.map(({ _selected, ...rest }) => ({ ...rest }));
-      const res = await fn({ items: cleanPayload });
-      const data = res.data || {};
-      appendBankLog(`🎉 Published ${data.publishedCount || selected.length} question(s) to Firebase 'questions' with dedup fingerprints!`, "success");
-      alert(`✅ Successfully uploaded ${data.publishedCount || selected.length} verified questions to Firebase!`);
+      const PUBLISH_CHUNK = 75;
+      let totalPublished = 0;
+      for (let i = 0; i < cleanPayload.length; i += PUBLISH_CHUNK) {
+        const chunk = cleanPayload.slice(i, i + PUBLISH_CHUNK);
+        if (pubBtn) pubBtn.innerText = `⏳ Publishing (${totalPublished}/${cleanPayload.length})...`;
+        const res = await fn({ items: chunk });
+        totalPublished += res.data?.publishedCount || chunk.length;
+      }
+      appendBankLog(`🎉 Published ${totalPublished} question(s) to Firebase 'questions' with dedup fingerprints!`, "success");
+      alert(`✅ Successfully uploaded ${totalPublished} verified questions to Firebase!`);
 
       // Keep only unselected items in staging
       stagedItems = stagedItems.filter(i => !i._selected);

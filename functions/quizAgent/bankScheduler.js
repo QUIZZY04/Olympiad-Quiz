@@ -79,7 +79,7 @@ const getQuestionBankCoverage = onCall(
  * Generates validated, SOF-level questions for Admin preview (does NOT publish to DB yet).
  */
 const generateQuestionBankPreviewHandler = onCall(
-  { timeoutSeconds: 540, memory: "512MiB" },
+  { timeoutSeconds: 540, memory: "1GiB" },
   async (request) => {
     assertAdmin(request);
     const {
@@ -91,7 +91,9 @@ const generateQuestionBankPreviewHandler = onCall(
       customMinWords,
       customMaxWords,
       preferredProvider,
-      crossVerify
+      crossVerify,
+      excludeFingerprints,
+      excludeStems
     } = request.data || {};
 
     const { openAIKey, geminiKey } = await resolveApiKeys();
@@ -112,7 +114,9 @@ const generateQuestionBankPreviewHandler = onCall(
         customMinWords,
         customMaxWords,
         preferredProvider,
-        crossVerify
+        crossVerify,
+        excludeFingerprints,
+        excludeStems
       });
     } catch (err) {
       console.error("[BANK GEN PREVIEW ERROR]:", err);

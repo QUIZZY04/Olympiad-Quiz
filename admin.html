@@ -553,8 +553,16 @@ border-top:1px solid var(--border);
 
             <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-bottom:10px;">
                 <div>
-                    <label style="font-size:12px;">Questions / Batch (Max 30)</label>
-                    <input type="number" id="gbCount" value="15" min="1" max="30">
+                    <label style="font-size:12px;">Questions / Batch</label>
+                    <select id="gbCount">
+                        <option value="10">10 Questions</option>
+                        <option value="15" selected>15 Questions</option>
+                        <option value="20">20 Questions</option>
+                        <option value="30">30 Questions</option>
+                        <option value="50">50 Questions (2 Waves)</option>
+                        <option value="100">100 Questions (4 Waves)</option>
+                        <option value="200">200 Questions (8 Waves)</option>
+                    </select>
                 </div>
                 <div>
                     <label style="font-size:12px;">Section Type</label>
