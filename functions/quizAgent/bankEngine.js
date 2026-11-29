@@ -217,6 +217,7 @@ async function loadExistingDedupeContext(db, classNum, subject, selectedTopicCod
     const snap = await db.collection("questions")
       .where("class", "==", clsStr)
       .where("subject", "==", subject)
+      .select("q", "topic")
       .limit(800)
       .get();
 
@@ -348,14 +349,146 @@ function normalizeBankItem(raw, {
  * Call specific AI provider (or auto-fallback) so we can intentionally pair
  * Generator Provider != Verifier Provider for genuine cross-model accuracy checks.
  */
+const GEMINI_FAST_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.5-flash-lite"];
+const OPENAI_FAST_MODELS = ["gpt-4o-mini", "gpt-4o"];
+
+function extractJsonArrayFromText(rawText) {
+  let cleaned = String(rawText || "").trim();
+  if (!cleaned) throw new Error("Empty model response");
+  cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+
+  const tryParse = (str) => {
+    const parsed = JSON.parse(str);
+    if (Array.isArray(parsed)) return parsed;
+    if (parsed && typeof parsed === "object") {
+      if (Array.isArray(parsed.questions)) return parsed.questions;
+      if (Array.isArray(parsed.items)) return parsed.items;
+      if (Array.isArray(parsed.data)) return parsed.data;
+    }
+    return null;
+  };
+
+  try {
+    const direct = tryParse(cleaned);
+    if (direct) return direct;
+  } catch (_) {}
+
+  const firstArr = cleaned.indexOf("[");
+  const lastArr = cleaned.lastIndexOf("]");
+  if (firstArr !== -1 && lastArr > firstArr) {
+    const slice = cleaned.slice(firstArr, lastArr + 1).replace(/,\s*([}\]])/g, "$1");
+    const arr = tryParse(slice);
+    if (arr) return arr;
+  }
+
+  throw new Error("Could not parse JSON array from model response");
+}
+
+async function callGeminiFast({ apiKey, prompt, timeoutMs = 20000 }) {
+  if (!apiKey) throw new Error("Gemini API key is not configured.");
+  let lastErr = new Error("Gemini fast call failed");
+
+  for (const model of GEMINI_FAST_MODELS) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(timeoutMs),
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.55,
+            maxOutputTokens: 8192,
+            responseMimeType: "application/json"
+          }
+        })
+      });
+
+      if (!res.ok) {
+        const errBody = await res.text().catch(() => "");
+        lastErr = new Error(`Gemini ${model} HTTP ${res.status}: ${errBody.slice(0, 140)}`);
+        if (res.status === 429) {
+          await new Promise(r => setTimeout(r, 700));
+        }
+        // On 404/500/502/503 skip immediately to next model instead of stalling
+        continue;
+      }
+
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+      return extractJsonArrayFromText(text);
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr;
+}
+
+async function callOpenAIFast({ apiKey, prompt, models = OPENAI_FAST_MODELS, timeoutMs = 30000 }) {
+  if (!apiKey) throw new Error("OpenAI API key is not configured.");
+  let lastErr = new Error("OpenAI fast call failed");
+
+  for (const model of models) {
+    try {
+      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey}`
+        },
+        signal: AbortSignal.timeout(timeoutMs),
+        body: JSON.stringify({
+          model,
+          temperature: 0.6,
+          max_tokens: 8192,
+          messages: [{ role: "user", content: prompt }]
+        })
+      });
+
+      if (!res.ok) {
+        const errBody = await res.text().catch(() => "");
+        lastErr = new Error(`OpenAI ${model} HTTP ${res.status}: ${errBody.slice(0, 140)}`);
+        if (res.status === 429) {
+          await new Promise(r => setTimeout(r, 700));
+        }
+        continue;
+      }
+
+      const data = await res.json();
+      const text = data?.choices?.[0]?.message?.content || "";
+      return extractJsonArrayFromText(text);
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr;
+}
+
 async function callSpecificProvider({ provider, openAIKey, geminiKey, prompt }) {
   if (provider === "openai") {
     if (!openAIKey) throw new Error("OpenAI API key is not configured.");
-    return callOpenAIRaw({ apiKey: openAIKey, prompt });
+    try {
+      return await callOpenAIFast({ apiKey: openAIKey, prompt });
+    } catch (_) {
+      return callOpenAIRaw({ apiKey: openAIKey, prompt });
+    }
   }
   if (provider === "gemini") {
     if (!geminiKey) throw new Error("Gemini API key is not configured.");
-    return callGeminiRaw({ apiKey: geminiKey, prompt });
+    return callGeminiFast({ apiKey: geminiKey, prompt });
+  }
+  // Auto: OpenAI-primary for reliable low latency, with fast Gemini fallback
+  if (openAIKey) {
+    try {
+      return await callOpenAIFast({ apiKey: openAIKey, prompt });
+    } catch (err) {
+      if (geminiKey) return callGeminiFast({ apiKey: geminiKey, prompt });
+      return callAIRaw({ openAIKey, geminiKey, prompt });
+    }
+  }
+  if (geminiKey) {
+    return callGeminiFast({ apiKey: geminiKey, prompt });
   }
   return callAIRaw({ openAIKey, geminiKey, prompt });
 }
@@ -377,7 +510,7 @@ async function crossVerifyQuestions({
     generatorProviderUsed === "openai" && geminiKey ? "gemini" :
     (openAIKey ? "openai" : "gemini");
 
-  const CHUNK_SIZE = 12;
+  const CHUNK_SIZE = 15;
   const verdicts = new Map();
 
   const chunks = [];
@@ -397,22 +530,35 @@ ${chunk.map((q, idx) => `${idx + 1}. [id: ${q.id}]\n${q.q}${q.svg_data ? `\n[Acc
 Return ONLY a raw JSON array:
 [{"id":"<exact id>","correct_option":"A"|"B"|"C"|"D","reason":"1 concise verification line"}]`;
 
+      let raw = null;
+      let actualVerifier = verifierProvider;
       try {
-        const raw = await callSpecificProvider({
+        raw = await callSpecificProvider({
           provider: verifierProvider,
           openAIKey,
           geminiKey,
           prompt
         });
+      } catch (err) {
+        console.warn(`Cross-verification chunk warning (${verifierProvider}):`, err.message);
+        if (verifierProvider === "gemini" && openAIKey) {
+          try {
+            actualVerifier = "gpt-4o";
+            raw = await callOpenAIFast({ apiKey: openAIKey, prompt, models: ["gpt-4o", "gpt-4o-mini"] });
+          } catch (fbErr) {
+            console.warn("Cross-verification fallback (gpt-4o) failed:", fbErr.message);
+          }
+        }
+      }
+
+      if (Array.isArray(raw)) {
         for (const entry of raw) {
           const letter = String(entry?.correct_option || "").trim().toUpperCase();
           const idx = ANSWER_LETTERS.indexOf(letter);
           if (idx !== -1 && entry?.id) {
-            verdicts.set(entry.id, { index: idx, reason: String(entry.reason || "").trim(), provider: verifierProvider });
+            verdicts.set(entry.id, { index: idx, reason: String(entry.reason || "").trim(), provider: actualVerifier });
           }
         }
-      } catch (err) {
-        console.warn(`Cross-verification chunk warning (${verifierProvider}):`, err.message);
       }
     }));
   }
@@ -426,7 +572,7 @@ Return ONLY a raw JSON array:
       item.autoSelect = true;
     } else if (v.index === item.a) {
       item.verificationStatus = "verified";
-      item.verificationNote = `Agreed by ${generatorProviderUsed} & ${verifierProvider}: ${ANSWER_LETTERS[item.a]}`;
+      item.verificationNote = `Agreed by ${generatorProviderUsed} & ${v.provider}: ${ANSWER_LETTERS[item.a]}`;
       item.autoSelect = true;
     } else {
       disputed.push({ item, verifier: v });
@@ -548,7 +694,7 @@ async function generateQuestionBankPreview({
   const generatorProvider =
     preferredProvider === "openai" && openAIKey ? "openai" :
     preferredProvider === "gemini" && geminiKey ? "gemini" :
-    (geminiKey ? "gemini" : "openai");
+    (openAIKey ? "openai" : "gemini");
 
   if (!openAIKey && !geminiKey) {
     throw new Error("No Gemini or OpenAI API key is configured.");
@@ -624,22 +770,32 @@ async function generateQuestionBankPreview({
     const collected = [];
 
     const runCall = async (batchPlan, reqQty, forceNumericalOnly = false, forceVisualHint = false) => {
-      const numericalMin = forceNumericalOnly
-        ? reqQty
-        : Math.ceil(reqQty * numericalRatio);
-      const typeQuota = isAchiever
-        ? computeTypeQuota(reqQty, { SCQ: 0.5, SBQ: 0.3, ARQ: 0.2 })
-        : computeTypeQuota(reqQty, { SCQ: 0.6, SBQ: 0.2, ARQ: 0.2 });
+      const bufferQty = Math.min(18, Math.max(reqQty, Math.ceil(reqQty * 1.35)));
+      const bufferedPlan = batchPlan.map(p => ({ ...p }));
+      let extraLeft = bufferQty - reqQty;
+      let bIdx = 0;
+      while (extraLeft > 0 && bufferedPlan.length > 0) {
+        bufferedPlan[bIdx % bufferedPlan.length].qty += 1;
+        extraLeft -= 1;
+        bIdx += 1;
+      }
 
-      const visualTopicsInPlan = batchPlan.filter(p => isVisualTopic(sub, p.code, p.name));
+      const numericalMin = forceNumericalOnly
+        ? bufferQty
+        : Math.ceil(bufferQty * numericalRatio);
+      const typeQuota = isAchiever
+        ? computeTypeQuota(bufferQty, { SCQ: 0.5, SBQ: 0.3, ARQ: 0.2 })
+        : computeTypeQuota(bufferQty, { SCQ: 0.6, SBQ: 0.2, ARQ: 0.2 });
+
+      const visualTopicsInPlan = bufferedPlan.filter(p => isVisualTopic(sub, p.code, p.name));
       const visualInstruction = visualTopicsInPlan.length > 0 || forceVisualHint
         ? `6. SVG DIAGRAMS (MANDATORY FOR VISUAL TOPICS): Topics like ${visualTopicsInPlan.map(v => `${v.code} (${v.name})`).join(", ") || "geometry/graphs/clocks/patterns/circuits"} MUST include clear, crisp, labelled inline <svg viewBox="0 0 360 220" xmlns="http://www.w3.org/2000/svg">...</svg> diagrams in "svg_data" whenever visual reasoning applies (aim for at least 50% with diagrams in visual topics). Draw all angles, lengths, numbers, shapes, grid lines, clock hands, or circuit symbols cleanly inside svg_data with readable dark text (#0f172a). NEVER reference a "figure/diagram/chart/graph/picture below" without putting valid <svg>...</svg> in "svg_data". Leave "svg_data": "" only for purely textual problems.`
         : `6. SVG DIAGRAMS: Leave "svg_data": "" unless a geometric figure, data chart, circuit, or visual pattern genuinely makes the question stronger (and if referenced, svg_data MUST contain valid <svg viewBox="0 0 360 220" xmlns="http://www.w3.org/2000/svg">...</svg>).`;
 
       const numericalInstruction = sub === "maths"
-        ? `4. NUMERICAL CALCULATION REQUIREMENT: At least ${numericalMin} of ${reqQty} questions MUST be calculation/numerical problems involving numbers, units, equations, measurements, ratios, or multi-step arithmetic (not pure definitions).`
+        ? `4. NUMERICAL CALCULATION REQUIREMENT: At least ${numericalMin} of ${bufferQty} questions MUST be calculation/numerical problems involving numbers, units, equations, measurements, ratios, or multi-step arithmetic (not pure definitions).`
         : sub === "science"
-          ? `4. NUMERICAL SCIENCE REQUIREMENT: At least ${numericalMin} of ${reqQty} questions MUST be quantitative/numerical Science problems (unit conversions, speed/time/distance, force/pressure/work, temperature scales, electrical/circuit/mirror values, mass/volume/density, data tables, or stoichiometric/age-appropriate numericals for Class ${c}).`
+          ? `4. NUMERICAL SCIENCE REQUIREMENT: At least ${numericalMin} of ${bufferQty} questions MUST be quantitative/numerical Science problems (unit conversions, speed/time/distance, force/pressure/work, temperature scales, electrical/circuit/mirror values, mass/volume/density, data tables, or stoichiometric/age-appropriate numericals for Class ${c}).`
           : `4. ANALYTICAL RIGOR: Avoid trivial 1-word recall; every question must test comprehension, inference, rule application, or reasoning.`;
 
       const avoidBlock = avoidStems.length > 0
@@ -648,10 +804,10 @@ async function generateQuestionBankPreview({
 
       const sectionLabel = isAchiever ? "ACHIEVERS SECTION (2 Marks / High-Hardship HOTS)" : "REGULAR SECTION (1 Mark / Olympiad Level-1+)";
       const prompt = `You are the Chief Question Setter for the ${olympiadName} (Class ${c}).
-Generate EXACTLY ${reqQty} high-difficulty ${sectionLabel} MCQs strictly within Class ${c} ${subMeta.name} syllabus.
+Generate EXACTLY ${bufferQty} high-difficulty ${sectionLabel} MCQs strictly within Class ${c} ${subMeta.name} syllabus.
 
 TOPIC QUOTA (COVER ALL SELECTED CHAPTERS EXACTLY):
-${batchPlan.map(p => `- Topic ${p.code} (${p.name}): ${p.qty} question(s)`).join("\n")}
+${bufferedPlan.map(p => `- Topic ${p.code} (${p.name}): ${p.qty} question(s)`).join("\n")}
 ${avoidBlock}
 MANDATORY RULES (VIOLATIONS ARE AUTOMATICALLY REJECTED):
 1. DIFFICULTY & SYLLABUS LOCK: ${difficultyGuidance} Compete directly with SOF IMO/NSO/IEO/IGKO papers—no easy textbook one-liners, and stay strictly inside Class ${c} NCERT/SOF syllabus concepts.
@@ -668,7 +824,7 @@ RETURN ONLY A RAW JSON ARRAY (NO markdown fences):
   {
     "class": "class${c}",
     "subject": "${sub}",
-    "topic": "${batchPlan[0].code}",
+    "topic": "${bufferedPlan[0].code}",
     "q": "Question text strictly between ${minWords} and ${maxWords} words...",
     "svg_data": "",
     "o": ["Option 1", "Option 2", "Option 3", "Option 4"],
@@ -688,13 +844,13 @@ RETURN ONLY A RAW JSON ARRAY (NO markdown fences):
       return acceptBankItems(rawArray, isAchiever, minWords, maxWords, collected);
     };
 
-    // Split into chunks of <= 12 to keep JSON + SVGs complete within output token limits
-    const MAX_PER_CALL = 12;
+    // Split into chunks of <= 14 (buffered up to 18) and run in bounded parallel pairs
+    const MAX_PER_CALL = 14;
     const basePlan = buildTopicPlan(selectedTopics, targetQty);
     const activeTopics = basePlan.filter(p => p.qty > 0);
 
-    // Chunk topic quotas into calls of <= MAX_PER_CALL
-    let remainingPlan = activeTopics.map(p => ({ ...p }));
+    const chunkJobs = [];
+    const remainingPlan = activeTopics.map(p => ({ ...p }));
     while (remainingPlan.some(p => p.qty > 0)) {
       const chunkPlan = [];
       let chunkSum = 0;
@@ -706,14 +862,30 @@ RETURN ONLY A RAW JSON ARRAY (NO markdown fences):
         chunkSum += take;
       }
       if (chunkSum === 0) break;
-      const got = await runCall(chunkPlan, chunkSum, false, false);
-      collected.push(...got);
+      chunkJobs.push({ chunkPlan, chunkSum });
+    }
+
+    const overflowPool = [];
+    for (let j = 0; j < chunkJobs.length; j += 2) {
+      const pair = chunkJobs.slice(j, j + 2);
+      const pairResults = await Promise.all(pair.map(job => runCall(job.chunkPlan, job.chunkSum, false, false)));
+      pairResults.forEach((got, idx) => {
+        const wanted = pair[idx].chunkSum;
+        collected.push(...got.slice(0, wanted));
+        if (got.length > wanted) {
+          overflowPool.push(...got.slice(wanted));
+        }
+      });
+    }
+
+    while (collected.length < targetQty && overflowPool.length > 0) {
+      collected.push(overflowPool.shift());
     }
 
     // Replenish count + enforce numerical quota in Maths & Science
     const desiredNumerical = Math.ceil(targetQty * numericalRatio);
     let attempts = 0;
-    while ((collected.length < targetQty || collected.filter(q => q.isNumerical).length < desiredNumerical) && attempts < 3) {
+    while ((collected.length < targetQty || collected.filter(q => q.isNumerical).length < desiredNumerical) && attempts < 2) {
       attempts++;
       const currentNumCount = collected.filter(q => q.isNumerical).length;
       const missingTotal = Math.max(0, targetQty - collected.length);
@@ -724,7 +896,7 @@ RETURN ONLY A RAW JSON ARRAY (NO markdown fences):
       const topUpPlan = buildTopicPlan(selectedTopics, askQty).filter(p => p.qty > 0);
       const extra = await runCall(topUpPlan, askQty, missingNumerical > 0, false);
 
-      // If we already hit totalTarget and only needed numericals, replace non-numericals cleanly
+      // If we already hit targetQty and only needed numericals, replace non-numericals cleanly
       if (collected.length >= targetQty && missingNumerical > 0) {
         for (const cand of extra) {
           if (!cand.isNumerical) continue;
