@@ -218,7 +218,7 @@ async function loadExistingDedupeContext(db, classNum, subject, selectedTopicCod
       .where("class", "==", clsStr)
       .where("subject", "==", subject)
       .select("q", "topic")
-      .limit(800)
+      .limit(300)
       .get();
 
     snap.forEach(docSnap => {
@@ -560,17 +560,18 @@ async function crossVerifyQuestions({
     chunks.push(items.slice(i, i + CHUNK_SIZE));
   }
 
-  // Run verification chunks with bounded concurrency (2 at a time) for speed without rate spikes
-  for (let cIdx = 0; cIdx < chunks.length; cIdx += 2) {
-    const pair = chunks.slice(cIdx, cIdx + 2);
-    await Promise.all(pair.map(async (chunk) => {
+  // Run verification chunks 4 at a time for speed
+  for (let cIdx = 0; cIdx < chunks.length; cIdx += 4) {
+    const batch = chunks.slice(cIdx, cIdx + 4);
+    await Promise.all(batch.map(async (chunk) => {
+      // Strip svg_data from verify prompt — drastically reduces tokens, focus is answer correctness only
       const prompt = `You are an independent SOF Olympiad Answer-Key Auditor for ${subject}.
-Solve each multiple-choice question below from scratch, showing NO bias toward any option order.
+Solve each MCQ from scratch. Output ONLY the correct letter for each.
 
-${chunk.map((q, idx) => `${idx + 1}. [id: ${q.id}]\n${q.q}${q.svg_data ? `\n[Accompanying SVG Diagram: ${q.svg_data.slice(0, 1200)}]` : ""}\nA) ${q.o[0]}\nB) ${q.o[1]}\nC) ${q.o[2]}\nD) ${q.o[3]}`).join("\n\n")}
+${chunk.map((q, idx) => `${idx + 1}. [id: ${q.id}]\n${q.q}\nA) ${q.o[0]}\nB) ${q.o[1]}\nC) ${q.o[2]}\nD) ${q.o[3]}`).join("\n\n")}
 
-Return ONLY a raw JSON array:
-[{"id":"<exact id>","correct_option":"A"|"B"|"C"|"D","reason":"1 concise verification line"}]`;
+Return ONLY raw JSON array:
+[{"id":"<exact id>","correct_option":"A"|"B"|"C"|"D","reason":"1 line"}]`;
 
       let raw = null;
       let actualVerifier = verifierProvider;
@@ -832,146 +833,21 @@ async function generateQuestionBankPreview({
       const visualTopicsInPlan = bufferedPlan.filter(p => isVisualTopic(sub, p.code, p.name));
       const hasVisualTopics = visualTopicsInPlan.length > 0 || forceVisualHint;
 
-      const SVG_TEMPLATES = `
-SVG DIAGRAM RULES & TEMPLATES — Follow these exact patterns. Adapt values to your question.
-
-━━━ CLOCK DIAGRAM (for time-reading questions) ━━━
-MUST include: circle, all 12 hour numbers positioned around face, 60 minute tick marks, center dot, hour hand, minute hand, NO radius labels.
-Example for 3:00:
-<svg viewBox="0 0 360 220" xmlns="http://www.w3.org/2000/svg">
-  <rect width="360" height="220" fill="#ffffff"/>
-  <!-- Clock face -->
-  <circle cx="180" cy="110" r="90" fill="#f0f9ff" stroke="#1e293b" stroke-width="3"/>
-  <!-- Hour numbers -->
-  <text x="180" y="30" text-anchor="middle" font-size="14" font-family="Arial" fill="#0f172a" font-weight="bold">12</text>
-  <text x="264" y="58" text-anchor="middle" font-size="14" font-family="Arial" fill="#0f172a">1</text>
-  <text x="296" y="118" text-anchor="middle" font-size="14" font-family="Arial" fill="#0f172a">3</text>
-  <text x="264" y="178" text-anchor="middle" font-size="14" font-family="Arial" fill="#0f172a">5</text>
-  <text x="180" y="208" text-anchor="middle" font-size="14" font-family="Arial" fill="#0f172a">6</text>
-  <text x="96" y="178" text-anchor="middle" font-size="14" font-family="Arial" fill="#0f172a">7</text>
-  <text x="64" y="118" text-anchor="middle" font-size="14" font-family="Arial" fill="#0f172a">9</text>
-  <text x="96" y="58" text-anchor="middle" font-size="14" font-family="Arial" fill="#0f172a">11</text>
-  <!-- Minute ticks (use transform rotate for all 60) -->
-  <!-- Hour hand pointing to 3 -->
-  <line x1="180" y1="110" x2="258" y2="110" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>
-  <!-- Minute hand pointing to 12 -->
-  <line x1="180" y1="110" x2="180" y2="32" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
-  <!-- Center dot -->
-  <circle cx="180" cy="110" r="5" fill="#1e293b"/>
-  <!-- Labels outside circle -->
-  <text x="300" y="100" font-size="12" font-family="Arial" fill="#1d4ed8">Hour Hand →</text>
-  <text x="190" y="22" font-size="12" font-family="Arial" fill="#dc2626">↑ Minute Hand</text>
-  <!-- Time label -->
-  <text x="180" y="215" text-anchor="middle" font-size="13" font-family="Arial" fill="#475569">Time shown: 3:00</text>
-</svg>
-
-━━━ RECTANGLE / SQUARE (for perimeter/area questions) ━━━
-MUST include: filled colored shape, vertex labels (A B C D), dimension lines with arrows, measurement text with unit on each side, NO extra decorations.
-Example for 8cm × 5cm rectangle:
-<svg viewBox="0 0 360 220" xmlns="http://www.w3.org/2000/svg">
-  <rect width="360" height="220" fill="#ffffff"/>
-  <!-- Shape -->
-  <rect x="70" y="50" width="220" height="120" fill="#bfdbfe" stroke="#1e40af" stroke-width="2.5"/>
-  <!-- Vertices -->
-  <text x="58" y="48" font-size="13" font-family="Arial" fill="#0f172a" font-weight="bold">A</text>
-  <text x="296" y="48" font-size="13" font-family="Arial" fill="#0f172a" font-weight="bold">B</text>
-  <text x="296" y="182" font-size="13" font-family="Arial" fill="#0f172a" font-weight="bold">C</text>
-  <text x="58" y="182" font-size="13" font-family="Arial" fill="#0f172a" font-weight="bold">D</text>
-  <!-- Top dimension arrow -->
-  <line x1="70" y1="35" x2="290" y2="35" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arr)" marker-start="url(#arr)"/>
-  <text x="180" y="30" text-anchor="middle" font-size="13" font-family="Arial" fill="#dc2626" font-weight="bold">8 cm</text>
-  <!-- Right dimension arrow -->
-  <line x1="308" y1="50" x2="308" y2="170" stroke="#dc2626" stroke-width="1.5"/>
-  <text x="324" y="115" text-anchor="middle" font-size="13" font-family="Arial" fill="#dc2626" font-weight="bold">5 cm</text>
-  <!-- Right angle marker at A -->
-  <path d="M82 50 L82 62 L70 62" fill="none" stroke="#1e40af" stroke-width="1.5"/>
-</svg>
-
-━━━ TRIANGLE (for angle/area questions) ━━━
-MUST include: colored triangle, vertex labels, angle arc + degree label at EACH vertex, side length labels.
-<svg viewBox="0 0 360 220" xmlns="http://www.w3.org/2000/svg">
-  <rect width="360" height="220" fill="#ffffff"/>
-  <polygon points="180,20 60,190 300,190" fill="#bbf7d0" stroke="#166534" stroke-width="2.5"/>
-  <!-- Vertices -->
-  <text x="176" y="16" font-size="14" font-family="Arial" fill="#0f172a" font-weight="bold">A</text>
-  <text x="45" y="208" font-size="14" font-family="Arial" fill="#0f172a" font-weight="bold">B</text>
-  <text x="302" y="208" font-size="14" font-family="Arial" fill="#0f172a" font-weight="bold">C</text>
-  <!-- Angle at A -->
-  <path d="M172,38 Q180,45 188,38" fill="none" stroke="#b45309" stroke-width="1.5"/>
-  <text x="180" y="58" text-anchor="middle" font-size="12" font-family="Arial" fill="#b45309">60°</text>
-  <!-- Angle at B -->
-  <path d="M72,180 Q80,172 88,180" fill="none" stroke="#b45309" stroke-width="1.5"/>
-  <text x="80" y="195" text-anchor="middle" font-size="12" font-family="Arial" fill="#b45309">60°</text>
-  <!-- Angle at C -->
-  <path d="M288,180 Q280,172 272,180" fill="none" stroke="#b45309" stroke-width="1.5"/>
-  <text x="282" y="195" text-anchor="middle" font-size="12" font-family="Arial" fill="#b45309">60°</text>
-  <!-- Side labels -->
-  <text x="108" y="118" font-size="13" font-family="Arial" fill="#166534" font-weight="bold">7 cm</text>
-  <text x="246" y="118" font-size="13" font-family="Arial" fill="#166534" font-weight="bold">7 cm</text>
-  <text x="175" y="207" font-size="13" font-family="Arial" fill="#166534" font-weight="bold">7 cm</text>
-</svg>
-
-━━━ LINE OF SYMMETRY (for symmetry questions) ━━━
-MUST include: shape in two matching halves, DASHED BLUE line(s) through axis of symmetry, label "Line of Symmetry" on each line, matching color fills on both halves.
-<svg viewBox="0 0 360 220" xmlns="http://www.w3.org/2000/svg">
-  <rect width="360" height="220" fill="#ffffff"/>
-  <!-- Square shape -->
-  <rect x="100" y="40" width="160" height="160" fill="#fce7f3" stroke="#9d174d" stroke-width="2"/>
-  <!-- Vertical line of symmetry -->
-  <line x1="180" y1="20" x2="180" y2="210" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="8 4"/>
-  <text x="188" y="18" font-size="12" font-family="Arial" fill="#1d4ed8" font-weight="bold">L₁ — Line of Symmetry</text>
-  <!-- Horizontal line of symmetry -->
-  <line x1="85" y1="120" x2="275" y2="120" stroke="#7c3aed" stroke-width="2" stroke-dasharray="8 4"/>
-  <text x="20" y="118" font-size="12" font-family="Arial" fill="#7c3aed" font-weight="bold">L₂</text>
-  <!-- Right angle marks at corners -->
-  <path d="M112 40 L112 52 L100 52" fill="none" stroke="#9d174d" stroke-width="1.5"/>
-  <!-- Side label -->
-  <text x="68" y="125" font-size="13" font-family="Arial" fill="#9d174d" font-weight="bold">9 cm</text>
-</svg>
-
-━━━ BAR GRAPH (for data handling questions) ━━━
-MUST include: titled axes, labeled axis values, value shown on top of EACH bar, legend if needed.
-<svg viewBox="0 0 360 220" xmlns="http://www.w3.org/2000/svg">
-  <rect width="360" height="220" fill="#ffffff"/>
-  <!-- Title -->
-  <text x="180" y="16" text-anchor="middle" font-size="13" font-family="Arial" fill="#0f172a" font-weight="bold">Fruits Sold (Monday)</text>
-  <!-- Y axis -->
-  <line x1="50" y1="20" x2="50" y2="180" stroke="#374151" stroke-width="2"/>
-  <text x="14" y="110" font-size="11" font-family="Arial" fill="#374151" transform="rotate(-90 14 110)">Quantity</text>
-  <!-- X axis -->
-  <line x1="50" y1="180" x2="340" y2="180" stroke="#374151" stroke-width="2"/>
-  <!-- Y axis labels -->
-  <text x="42" y="183" text-anchor="end" font-size="10" fill="#374151">0</text>
-  <text x="42" y="143" text-anchor="end" font-size="10" fill="#374151">10</text>
-  <text x="42" y="103" text-anchor="end" font-size="10" fill="#374151">20</text>
-  <text x="42" y="63" text-anchor="end" font-size="10" fill="#374151">30</text>
-  <!-- Bars with values on top -->
-  <rect x="70" y="100" width="40" height="80" fill="#93c5fd"/>
-  <text x="90" y="96" text-anchor="middle" font-size="11" font-family="Arial" fill="#1e40af" font-weight="bold">20</text>
-  <text x="90" y="195" text-anchor="middle" font-size="11" font-family="Arial" fill="#374151">Mango</text>
-  <rect x="150" y="60" width="40" height="120" fill="#86efac"/>
-  <text x="170" y="56" text-anchor="middle" font-size="11" font-family="Arial" fill="#166534" font-weight="bold">30</text>
-  <text x="170" y="195" text-anchor="middle" font-size="11" font-family="Arial" fill="#374151">Apple</text>
-  <rect x="230" y="140" width="40" height="40" fill="#fca5a5"/>
-  <text x="250" y="136" text-anchor="middle" font-size="11" font-family="Arial" fill="#991b1b" font-weight="bold">10</text>
-  <text x="250" y="195" text-anchor="middle" font-size="11" font-family="Arial" fill="#374151">Banana</text>
-</svg>
-
-━━━ GENERAL RULES (apply to ALL diagrams) ━━━
-- font-size MINIMUM 12 for tick/small labels, 13 for dimension labels, 14 for titles/main labels
-- fill="#0f172a" for all label text (never white, never light gray)
-- All measurement labels include unit (cm, m, kg, L, °C, etc.)
-- Do NOT put dimension labels (like "6 cm") on a clock diagram — clocks show time only
-- Do NOT use approximate/random values — use the EXACT numbers from the question
-- Every shape must have a colored fill (not transparent), contrasting border stroke
-- viewBox="0 0 360 220" always; all elements within x:10–350, y:10–210`;
+      const SVG_TEMPLATES = `SVG RULES — viewBox="0 0 360 220", all elements within x:10-350 y:10-210, font-size≥13, fill="#0f172a" for all text.
+CLOCK: circle cx=180 cy=110 r=90, all 12 hour numbers placed at correct angular positions (12→top, 3→right, 6→bottom, 9→left), center dot, hour hand (thick stroke-width=5), minute hand (stroke-width=3), label "Hour Hand" and "Minute Hand" with small arrows, show time at bottom, NO radius/cm labels on clocks.
+SHAPES (rect/square): colored fill (#bfdbfe blue/#bbf7d0 green/#fce7f3 pink), stroke border, vertex letters A B C D at corners, red <text> dimension labels WITH UNIT on each side (e.g. "8 cm"), right-angle square marker at 90° corners.
+TRIANGLE: colored polygon fill, vertex A B C D labels, angle arc <path> + degree label at each vertex, side length labels on each edge.
+LINE OF SYMMETRY: colored shape, dashed blue line (stroke-dasharray="8 4" stroke="#1d4ed8") through symmetry axis, <text> "Line of Symmetry" label next to line; use different colors for each axis (blue, purple).
+BAR GRAPH: X and Y axes with labels and units, chart title at top, value shown ABOVE each bar, category label BELOW each bar.
+SCIENCE/ANATOMY: label each part with a short <line> leader from the part to a <text> label outside.
+ALL: use colored fills, contrasting stroke, NO transparent shapes. Use EXACT numbers from the question.`;
 
       const visualInstruction = hasVisualTopics
-        ? `6. SVG DIAGRAMS — MANDATORY FOR THESE TOPICS: ${visualTopicsInPlan.map(v => `${v.code}(${v.name})`).join(", ") || "geometry/measurement/data/science"}.
-   For every visual question, include a precise, fully-labelled SVG diagram in "svg_data". Follow the TEMPLATES below exactly — adapt numbers to your question.
+        ? `6. SVG DIAGRAMS — MANDATORY FOR: ${visualTopicsInPlan.map(v => `${v.code}(${v.name})`).join(", ") || "geometry/measurement/data/science"}.
+   Every visual question MUST include a correct, fully-labelled <svg viewBox="0 0 360 220"> in "svg_data".
    ${SVG_TEMPLATES}
-   NEVER write "refer to figure below" or "as shown in diagram" without a valid <svg>...</svg> in svg_data.`
-        : `6. SVG DIAGRAMS: Include a correctly labelled SVG diagram in "svg_data" for any question involving shapes, measurement, graphs, data, circuits, organisms, number lines, or patterns. Leave svg_data:"" only for purely textual/algebraic questions.
+   NEVER write "refer to figure" without a valid <svg>...</svg> in svg_data.`
+        : `6. SVG DIAGRAMS: Include a labelled SVG for any question involving shapes, measurement, graphs, data, circuits, organisms, or patterns. svg_data:"" only for purely abstract/algebraic questions.
    ${SVG_TEMPLATES}`;
 
       const numericalInstruction = sub === "maths"

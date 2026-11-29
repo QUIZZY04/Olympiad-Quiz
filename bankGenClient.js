@@ -253,13 +253,13 @@
     const count = parseInt(document.getElementById("gbCount")?.value || "15", 10);
     const mode = document.getElementById("gbMode")?.value || "balanced";
     const preferredProvider = document.getElementById("gbProvider")?.value || "auto";
-    const crossVerify = document.getElementById("gbCrossVerify")?.checked !== false;
+    const crossVerify = document.getElementById("gbCrossVerify")?.checked === true;
     const minVal = document.getElementById("gbMinWords")?.value?.trim();
     const maxVal = document.getElementById("gbMaxWords")?.value?.trim();
     const customMinWords = minVal ? parseInt(minVal, 10) : null;
     const customMaxWords = maxVal ? parseInt(maxVal, 10) : null;
 
-    const WAVE_SIZE = 25;
+    const WAVE_SIZE = 40;
     const waves = [];
     for (const c of classes) {
       for (const s of subjects) {
