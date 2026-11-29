@@ -813,7 +813,9 @@ async function generateQuestionBankPreview({
     const collected = [];
 
     const runCall = async (batchPlan, reqQty, forceNumericalOnly = false, forceVisualHint = false) => {
-      const bufferQty = Math.min(11, Math.max(reqQty, Math.ceil(reqQty * 1.3)));
+      // Buffer: always generate 40% more than requested (min +2, max MAX_PER_CALL)
+      // so word-count/SVG rejections don't under-deliver
+      const bufferQty = Math.min(MAX_PER_CALL, Math.max(reqQty + 2, Math.ceil(reqQty * 1.4)));
       const bufferedPlan = batchPlan.map(p => ({ ...p }));
       let extraLeft = bufferQty - reqQty;
       let bIdx = 0;
@@ -833,14 +835,15 @@ async function generateQuestionBankPreview({
       const visualTopicsInPlan = bufferedPlan.filter(p => isVisualTopic(sub, p.code, p.name));
       const hasVisualTopics = visualTopicsInPlan.length > 0 || forceVisualHint;
 
-      const SVG_TEMPLATES = `SVG RULES — viewBox="0 0 360 220", all elements within x:10-350 y:10-210, font-size≥13, fill="#0f172a" for all text.
-CLOCK: circle cx=180 cy=110 r=90, all 12 hour numbers placed at correct angular positions (12→top, 3→right, 6→bottom, 9→left), center dot, hour hand (thick stroke-width=5), minute hand (stroke-width=3), label "Hour Hand" and "Minute Hand" with small arrows, show time at bottom, NO radius/cm labels on clocks.
-SHAPES (rect/square): colored fill (#bfdbfe blue/#bbf7d0 green/#fce7f3 pink), stroke border, vertex letters A B C D at corners, red <text> dimension labels WITH UNIT on each side (e.g. "8 cm"), right-angle square marker at 90° corners.
-TRIANGLE: colored polygon fill, vertex A B C D labels, angle arc <path> + degree label at each vertex, side length labels on each edge.
-LINE OF SYMMETRY: colored shape, dashed blue line (stroke-dasharray="8 4" stroke="#1d4ed8") through symmetry axis, <text> "Line of Symmetry" label next to line; use different colors for each axis (blue, purple).
-BAR GRAPH: X and Y axes with labels and units, chart title at top, value shown ABOVE each bar, category label BELOW each bar.
-SCIENCE/ANATOMY: label each part with a short <line> leader from the part to a <text> label outside.
-ALL: use colored fills, contrasting stroke, NO transparent shapes. Use EXACT numbers from the question.`;
+      const SVG_TEMPLATES = `SVG STRICT RULES — viewBox="0 0 360 220". CRITICAL: ALL elements MUST fit within x:15–345, y:15–205. NEVER draw shapes that extend beyond these bounds.
+CLOCK: circle cx=180 cy=110 r=85 (not larger!). Place all 12 hour numbers at correct positions: 12→(180,32), 1→(222,44), 2→(252,74), 3→(265,112), 4→(252,150), 5→(222,180), 6→(180,192), 7→(138,180), 8→(108,150), 9→(95,112), 10→(108,74), 11→(138,44). Center dot circle r=5. Hour hand stroke-width=5 (shorter), Minute hand stroke-width=3 (longer toward 12). Show time text at bottom y=210. NO cm/m radius labels on clocks.
+RECT/SQUARE: Keep rectangle within x:50–310, y:40–180 max. Vertex A(top-left) B(top-right) C(bottom-right) D(bottom-left) labels offset 10px outside corners. Dimension label on TOP (y=30, red text "W cm") and RIGHT SIDE (x=330, red text "H cm"). Right-angle box marker at corner A.
+TRIANGLE: Keep all points within x:30–330, y:20–195. Vertex labels offset outside. Angle arc near each vertex, degree text. Side length label at midpoint of each edge.
+LINE OF SYMMETRY: Shape fully inside bounds. Dashed blue line (stroke-dasharray="8 4") with "Line of Symmetry" / "L₁" text. Each extra symmetry line in purple.
+PATHWAY (two nested rectangles): Outer rect = garden+pathway (larger, light green fill #bbf7d0). Inner rect = garden only (blue fill #bfdbfe). Arrow showing "1 m" gap between them on one side. Label outer: "Garden + Pathway" and inner: "Garden". Show outer dimensions (L+2w) × (W+2w) and inner L×W.
+BAR GRAPH: Axes from x:50,y:180 to x:330. Title at y:15. Values above bars, category names below x-axis. Rotated Y-axis label.
+SCIENCE: Leader lines from parts to text labels placed outside the diagram area.
+ALL DIAGRAMS: colored fills (not transparent), contrasting stroke. Font-size≥13 for all text, fill="#0f172a". Use EXACT numbers from the question. NO elements outside x:10–350, y:10–210.`;
 
       const visualInstruction = hasVisualTopics
         ? `6. SVG DIAGRAMS — MANDATORY FOR: ${visualTopicsInPlan.map(v => `${v.code}(${v.name})`).join(", ") || "geometry/measurement/data/science"}.
@@ -941,21 +944,24 @@ RETURN ONLY A RAW JSON ARRAY (NO markdown fences):
     }
 
     // Replenish count + enforce numerical quota in Maths & Science
+    // Up to 5 attempts so strict word-count rejections don't cause shortfalls
     const desiredNumerical = Math.ceil(targetQty * numericalRatio);
     let attempts = 0;
-    while ((collected.length < targetQty || collected.filter(q => q.isNumerical).length < desiredNumerical) && attempts < 2) {
+    while (attempts < 5) {
+      const deficit = targetQty - collected.length;
+      const numCount = collected.filter(q => q.isNumerical).length;
+      const numDeficit = Math.max(0, desiredNumerical - numCount);
+      if (deficit <= 0 && numDeficit <= 0) break;
       attempts++;
-      const currentNumCount = collected.filter(q => q.isNumerical).length;
-      const missingTotal = Math.max(0, targetQty - collected.length);
-      const missingNumerical = Math.max(0, desiredNumerical - currentNumCount);
-      const askQty = Math.min(MAX_PER_CALL, Math.max(missingTotal, missingNumerical));
+      const missingTotal = Math.max(0, deficit);
+      const askQty = Math.min(MAX_PER_CALL, Math.max(missingTotal, numDeficit, 3));
       if (askQty <= 0) break;
 
       const topUpPlan = buildTopicPlan(selectedTopics, askQty).filter(p => p.qty > 0);
-      const extra = await runCall(topUpPlan, askQty, missingNumerical > 0, false);
+      const extra = await runCall(topUpPlan, askQty, numDeficit > 0 && missingTotal <= 0, false);
 
-      // If we already hit targetQty and only needed numericals, replace non-numericals cleanly
-      if (collected.length >= targetQty && missingNumerical > 0) {
+      // If count is already met and only need numericals, swap in numerical replacements
+      if (collected.length >= targetQty && numDeficit > 0) {
         for (const cand of extra) {
           if (!cand.isNumerical) continue;
           const replaceIdx = collected.findIndex(x => !x.isNumerical);
