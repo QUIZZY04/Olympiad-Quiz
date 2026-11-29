@@ -39,6 +39,23 @@ function svgWrap(innerContent) {
   return `<svg viewBox="0 0 ${VB_W} ${VB_H}" xmlns="http://www.w3.org/2000/svg">${innerContent}</svg>`;
 }
 
+/**
+ * Every renderer's numeric fields are validated by num() below and can
+ * never contain markup, but free-text fields the model controls (unit,
+ * innerLabel, outerLabel, title, category names) are interpolated
+ * directly into SVG text content - an unescaped &/</> there is a fatal
+ * XML parse error for the data:image/svg+xml <img> path (same failure
+ * class as a duplicate attribute), so every such field is escaped here
+ * before use.
+ */
+function escapeXml(v) {
+  return String(v == null ? "" : v)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 function num(v) {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
@@ -125,8 +142,9 @@ function renderRectangle({ width, height, unit = "", shape = "rectangle", showDi
   const x1 = x0 + boxW;
   const y1 = y0 + boxH;
 
-  const wLabel = `${w}${unit ? " " + unit : ""}`;
-  const hLabel = `${effH}${unit ? " " + unit : ""}`;
+  const safeUnit = escapeXml(unit);
+  const wLabel = `${w}${safeUnit ? " " + safeUnit : ""}`;
+  const hLabel = `${effH}${safeUnit ? " " + safeUnit : ""}`;
 
   return svgWrap(`
     <rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${boxW.toFixed(1)}" height="${boxH.toFixed(1)}" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2.5"/>
@@ -170,13 +188,18 @@ function renderPathway({ innerLength, innerWidth, pathWidth, unit = "", innerLab
   const iBoxW = boxW - 2 * insetX;
   const iBoxH = boxH - 2 * insetY;
 
+  const safeUnit = escapeXml(unit);
+  const safeInnerLabel = escapeXml(innerLabel);
+  const safeOuterLabel = escapeXml(outerLabel);
+  const unitSuffix = safeUnit ? " " + safeUnit : "";
+
   return svgWrap(`
     <rect x="${ox0.toFixed(1)}" y="${oy0.toFixed(1)}" width="${boxW.toFixed(1)}" height="${boxH.toFixed(1)}" fill="#bbf7d0" stroke="#15803d" stroke-width="2.5"/>
     <rect x="${ix0.toFixed(1)}" y="${iy0.toFixed(1)}" width="${iBoxW.toFixed(1)}" height="${iBoxH.toFixed(1)}" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2"/>
-    <text x="${(ox0 + boxW / 2).toFixed(1)}" y="${(oy0 - 10).toFixed(1)}" text-anchor="middle" ${FONT} font-weight="700" fill="#15803d">${outerLabel}: ${oL}×${oW}${unit ? " " + unit : ""}</text>
-    <text x="${(ix0 + iBoxW / 2).toFixed(1)}" y="${(iy0 + iBoxH / 2).toFixed(1)}" text-anchor="middle" ${FONT} font-weight="700" fill="#1d4ed8"><tspan x="${(ix0 + iBoxW / 2).toFixed(1)}" dy="-8">${innerLabel}</tspan><tspan x="${(ix0 + iBoxW / 2).toFixed(1)}" dy="16">${iL}×${iW}${unit ? " " + unit : ""}</tspan></text>
+    <text x="${(ox0 + boxW / 2).toFixed(1)}" y="${(oy0 - 10).toFixed(1)}" text-anchor="middle" ${FONT} font-weight="700" fill="#15803d">${safeOuterLabel}: ${oL}×${oW}${unitSuffix}</text>
+    <text x="${(ix0 + iBoxW / 2).toFixed(1)}" y="${(iy0 + iBoxH / 2).toFixed(1)}" text-anchor="middle" ${FONT} font-weight="700" fill="#1d4ed8"><tspan x="${(ix0 + iBoxW / 2).toFixed(1)}" dy="-8">${safeInnerLabel}</tspan><tspan x="${(ix0 + iBoxW / 2).toFixed(1)}" dy="16">${iL}×${iW}${unitSuffix}</tspan></text>
     <line x1="${ox0.toFixed(1)}" y1="${(oy0 + boxH + 14).toFixed(1)}" x2="${ix0.toFixed(1)}" y2="${(oy0 + boxH + 14).toFixed(1)}" stroke="#b91c1c" stroke-width="2" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
-    <text x="${((ox0 + ix0) / 2).toFixed(1)}" y="${(oy0 + boxH + 30).toFixed(1)}" text-anchor="middle" ${FONT} fill="#b91c1c" font-weight="700">${pW}${unit ? " " + unit : ""}</text>
+    <text x="${((ox0 + ix0) / 2).toFixed(1)}" y="${(oy0 + boxH + 30).toFixed(1)}" text-anchor="middle" ${FONT} fill="#b91c1c" font-weight="700">${pW}${unitSuffix}</text>
   `);
 }
 
@@ -185,7 +208,7 @@ function renderPathway({ innerLength, innerWidth, pathWidth, unit = "", innerLab
  * valid as long as the triangle inequality holds) or from a right
  * triangle's base/height.
  */
-function renderTriangle({ a, b, c, base, height, rightAngleAt }) {
+function renderTriangle({ a, b, c, base, height }) {
   let A, B, C;
   const maxW = 280, maxH = 160;
   const x0 = (VB_W - maxW) / 2, y1 = (VB_H + maxH) / 2 - 10;
@@ -247,21 +270,23 @@ function renderBarGraph({ categories, title = "", unit = "" }) {
   const gap = plotW / n;
   const barW = Math.min(gap * 0.6, 44);
 
+  const safeUnit = escapeXml(unit);
   const bars = categories.map((cat, i) => {
     const v = num(cat.value);
     const h = (v / maxVal) * plotH;
     const bx = axisX + gap * i + (gap - barW) / 2;
     const by = axisY - h;
-    const name = String(cat.name || `Item ${i + 1}`).slice(0, 10);
+    const name = escapeXml(String(cat.name || `Item ${i + 1}`).slice(0, 10));
     return `
       <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" fill="#60a5fa" stroke="#1d4ed8" stroke-width="1.5"/>
-      <text x="${(bx + barW / 2).toFixed(1)}" y="${(by - 6).toFixed(1)}" text-anchor="middle" ${FONT} fill="${TEXT_COLOR}" font-weight="700">${v}${unit}</text>
+      <text x="${(bx + barW / 2).toFixed(1)}" y="${(by - 6).toFixed(1)}" text-anchor="middle" ${FONT} fill="${TEXT_COLOR}" font-weight="700">${v}${safeUnit}</text>
       <text x="${(bx + barW / 2).toFixed(1)}" y="${(axisY + 16).toFixed(1)}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="${TEXT_COLOR}">${name}</text>
     `;
   }).join("");
 
+  const safeTitle = escapeXml(title);
   return svgWrap(`
-    ${title ? `<text x="${VB_W / 2}" y="18" text-anchor="middle" ${FONT} fill="${TEXT_COLOR}" font-weight="700">${title}</text>` : ""}
+    ${safeTitle ? `<text x="${VB_W / 2}" y="18" text-anchor="middle" ${FONT} fill="${TEXT_COLOR}" font-weight="700">${safeTitle}</text>` : ""}
     <line x1="${axisX}" y1="${axisTop - 8}" x2="${axisX}" y2="${axisY}" stroke="#334155" stroke-width="2"/>
     <line x1="${axisX}" y1="${axisY}" x2="${axisRight}" y2="${axisY}" stroke="#334155" stroke-width="2"/>
     ${bars}
