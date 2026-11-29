@@ -1471,6 +1471,13 @@ exports.getQuestionBankCoverage = getQuestionBankCoverage;
 exports.generateQuestionBankPreview = generateQuestionBankPreview;
 exports.publishQuestionBankBatch = publishQuestionBankBatch;
 
+const {
+  reviewStatsScheduler,
+  computeReviewStatsManual,
+} = require("./reviewStats");
+exports.reviewStatsScheduler = reviewStatsScheduler;
+exports.computeReviewStatsManual = computeReviewStatsManual;
+
 /**
  * Admin-only: send a one-off WhatsApp broadcast to a filtered slice of
  * the `users` collection. Mirrors the exact admin check already used by

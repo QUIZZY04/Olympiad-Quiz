@@ -118,6 +118,16 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // 14b-ii. Public site stats (e.g. real aggregate review rating/count,
+    // recomputed daily by reviewStats.js) - a small, distinct collection
+    // from system_settings so a public read rule here can never expose
+    // anything from system_settings (API keys, rotation config, etc).
+    // Only the Cloud Function (Admin SDK, bypasses rules) writes this.
+    match /site_stats/{document=**} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // 14c. Complimentary Access Grants Log
     match /complementary_grants/{grantId} {
       allow read, write: if isAdmin();
