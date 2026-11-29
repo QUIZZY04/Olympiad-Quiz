@@ -287,19 +287,8 @@
     <p style="margin-top:15px;font-size:13px;letter-spacing:0.5px;">© 2026 OlympiadQuiz. All rights reserved.</p>
 </footer>
 
+<script src="mobile-nav.js"></script>
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const menuToggle = document.querySelector('.menu-toggle');
-    const navLinks = document.querySelector('.nav-links');
-    const closeMenu = document.querySelector('.close-menu');
-    if (menuToggle && navLinks) {
-        menuToggle.addEventListener('click', () => { navLinks.classList.toggle('active'); });
-    }
-    if (closeMenu && navLinks) {
-        closeMenu.addEventListener('click', () => { navLinks.classList.remove('active'); });
-    }
-});
-    
     // Smooth scrolling for TOC
     document.querySelectorAll('.toc-box a').forEach(anchor => {
         anchor.addEventListener('click', function (e) {
@@ -633,18 +622,6 @@ document.querySelectorAll('.cat-btn').forEach(btn => {
 document.getElementById('searchInput').addEventListener('input', (e) => {
     const activeCat = document.querySelector('.cat-btn.active').dataset.cat;
     renderBlogs(activeCat, e.target.value);
-});
-
-document.addEventListener('DOMContentLoaded', function() {
-    const menuToggle = document.querySelector('.menu-toggle');
-    const navLinks = document.querySelector('.nav-links');
-    const closeMenu = document.querySelector('.close-menu');
-    if (menuToggle && navLinks) {
-        menuToggle.addEventListener('click', () => { navLinks.classList.toggle('active'); });
-    }
-    if (closeMenu && navLinks) {
-        closeMenu.addEventListener('click', () => { navLinks.classList.remove('active'); });
-    }
 });
 
 // Initial Render

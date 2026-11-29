@@ -430,16 +430,8 @@
             answer.style.maxHeight = answer.scrollHeight + "px";
         }
     };
-
-    const menuToggle = document.getElementById('mobile-menu-toggle');
-    const navLinks = document.querySelector('.navbar-links');
-    if (menuToggle && navLinks) {
-        menuToggle.addEventListener('click', () => {
-            navLinks.classList.toggle('active');
-            menuToggle.classList.toggle('active');
-        });
-    }
 </script>
+<script src="mobile-nav.js"></script>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";

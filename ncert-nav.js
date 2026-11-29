@@ -7,6 +7,19 @@
     var toggleBtn = document.getElementById('mobile-menu-toggle');
     var navLinks = document.getElementById('navLinks');
 
+    function setNavOpen(open) {
+      if (!navLinks || !cleanBtn) return;
+      navLinks.classList.toggle('active', open);
+      cleanBtn.classList.toggle('active', open);
+      cleanBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      document.body.classList.toggle('nav-open', open);
+      if (!open) {
+        document.querySelectorAll('.nav-dropdown.open').forEach(function(d) {
+          d.classList.remove('open');
+        });
+      }
+    }
+
     if (toggleBtn && navLinks) {
       // Clone button to cleanly strip any legacy conflicting event listeners
       var cleanBtn = toggleBtn.cloneNode(true);
@@ -16,14 +29,12 @@
 
       cleanBtn.addEventListener('click', function(e) {
         e.stopPropagation();
-        var isActive = navLinks.classList.toggle('active');
-        cleanBtn.classList.toggle('active', isActive);
+        setNavOpen(!navLinks.classList.contains('active'));
       });
 
       // Expose globally for backward compatibility
       window.toggleMobileNav = function() {
-        var isActive = navLinks.classList.toggle('active');
-        cleanBtn.classList.toggle('active', isActive);
+        setNavOpen(!navLinks.classList.contains('active'));
       };
     }
 
@@ -35,20 +46,29 @@
           e.preventDefault();
           e.stopPropagation();
           var dd = this.closest('.nav-dropdown');
-          if (dd) dd.classList.toggle('open');
+          if (!dd) return;
+          document.querySelectorAll('.nav-dropdown.open').forEach(function(openDd) {
+            if (openDd !== dd) openDd.classList.remove('open');
+          });
+          dd.classList.toggle('open');
         }
       });
     });
 
-    // Close mobile drawer when clicking outside
+    // Close mobile drawer when clicking outside or pressing Escape
     document.addEventListener('click', function(e) {
       var currentNavLinks = document.getElementById('navLinks');
       var currentBtn = document.getElementById('mobile-menu-toggle');
       if (currentNavLinks && currentNavLinks.classList.contains('active')) {
         if (!currentNavLinks.contains(e.target) && (!currentBtn || !currentBtn.contains(e.target))) {
-          currentNavLinks.classList.remove('active');
-          if (currentBtn) currentBtn.classList.remove('active');
+          setNavOpen(false);
         }
+      }
+    });
+
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && navLinks && navLinks.classList.contains('active')) {
+        setNavOpen(false);
       }
     });
   }

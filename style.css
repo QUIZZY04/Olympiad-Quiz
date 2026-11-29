@@ -614,24 +614,30 @@ body.auth-page {
         z-index: 1001;
         opacity: 0;
         visibility: hidden;
+        pointer-events: none;
         transition: opacity 0.3s ease, visibility 0.3s ease;
     }
     .nav-overlay.active {
         opacity: 1;
         visibility: visible;
+        pointer-events: auto;
+    }
+    body.nav-open .navbar {
+        z-index: 1002;
     }
 
     .navbar-links {
         position: fixed;
         top: 0;
         right: -100%;
-        width: 60vw !important;
-        min-width: 250px;
+        width: 82vw !important;
+        max-width: 340px !important;
+        min-width: 260px;
         height: 100vh;
         background: linear-gradient(135deg, #0f172a, #1e3a8a);
         flex-direction: column;
         justify-content: flex-start;
-        padding: 1.5rem 1.5rem 3rem 1.5rem;
+        padding: 4.5rem 1.5rem 3rem 1.5rem;
         transition: right 0.4s cubic-bezier(0.4, 0, 0.2, 1);
         box-shadow: -10px 0 25px rgba(0, 0, 0, 0.1);
         z-index: 1002;
@@ -727,9 +733,18 @@ body.auth-page {
     }
     .navbar-actions {
         flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
     }
-    .navbar-actions .btn-login {
-        display: none; 
+    .navbar-actions .btn-login,
+    .navbar-actions .btn-logout {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 6px 12px;
+        font-size: 0.8rem;
+        white-space: nowrap;
     }
     .navbar-toggle span {
         display: block;
@@ -753,6 +768,16 @@ body.auth-page {
 }
 body.nav-open {
     overflow: hidden;
+}
+@media (max-width: 420px) {
+    .navbar-inner { padding: 0 0.75rem; }
+    .navbar-logo { gap: 8px; }
+    .logo-text { font-size: 1.08rem; }
+    .navbar-actions .btn-login,
+    .navbar-actions .btn-logout {
+        padding: 6px 10px;
+        font-size: 0.76rem;
+    }
 }
 
 /* ================= TABS NAVIGATION (For Chapterwise/Leaderboard) ================= */

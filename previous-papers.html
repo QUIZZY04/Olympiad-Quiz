@@ -81,12 +81,27 @@
     </style>
 </head>
 <body>
-<nav style="background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(12px); border-bottom:1px solid var(--border); padding:20px 5%; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:1000; flex-wrap: wrap; gap: 10px;">
-    <a href="index.html" style="font-size: 1.5rem; font-weight: 800; color: var(--text); text-decoration: none; display: flex; align-items: center; gap: 8px;"><img src="favicon.png" alt="Logo" style="height: 32px; width: auto;" onerror="this.style.display='none'"> Olympiad Portal</a>
-    <div style="display:flex; gap:12px; align-items:center; flex-wrap: wrap; justify-content: center;">
-        <a href="dashboard.html" style="color:var(--text); text-decoration:none; font-size:0.9rem; font-weight:700; text-transform:uppercase;">Dashboard</a>
-        <a href="mock.html" style="color:var(--text); text-decoration:none; font-size:0.9rem; font-weight:700; text-transform:uppercase;">Mock Tests</a>
-        <a href="chapterwise.html" style="color:var(--text); text-decoration:none; font-size:0.9rem; font-weight:700; text-transform:uppercase;">Chapterwise</a>
+<nav class="navbar">
+    <div class="navbar-inner">
+        <a href="/" class="navbar-logo">
+            <img src="favicon.png" alt="OlympiadQuiz Logo" width="32" height="32" style="height: 32px; width: auto;" onerror="this.style.display='none'">
+            <span class="logo-text">OlympiadQuiz</span>
+        </a>
+        <div class="navbar-links">
+            <a href="/" class="nav-link">Home</a>
+            <a href="dashboard.html" class="nav-link">Dashboard</a>
+            <a href="mock.html" class="nav-link">Mock Tests</a>
+            <a href="chapterwise.html" class="nav-link">Chapterwise</a>
+            <a href="ncert-solutions.html" class="nav-link">NCERT Solutions</a>
+        </div>
+        <div class="navbar-actions">
+            <a href="login.html" class="btn-login">Login</a>
+            <button class="navbar-toggle" id="mobile-menu-toggle" aria-label="Toggle Menu">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
     </div>
 </nav>
 
@@ -203,5 +218,6 @@
         }
     };
 </script>
+<script src="mobile-nav.js"></script>
 </body>
 </html>

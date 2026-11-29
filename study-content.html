@@ -216,17 +216,35 @@ body{
 
 @media (max-width: 900px) {
     .navbar-inner { padding: 0 1rem; }
+    .nav-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.6);
+        backdrop-filter: blur(4px);
+        z-index: 1001;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+    .nav-overlay.active {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+    }
+    body.nav-open .navbar { z-index: 1002; }
     .navbar-links {
         position: fixed;
         top: 0;
         right: -100%;
-        width: 60vw !important;
-        min-width: 250px;
+        width: 82vw !important;
+        max-width: 340px !important;
+        min-width: 260px;
         height: 100vh;
         background: linear-gradient(135deg, #0f172a, #1e3a8a);
         flex-direction: column;
         justify-content: flex-start;
-        padding: 1.5rem 1.5rem 3rem 1.5rem;
+        padding: 4.5rem 1.5rem 3rem 1.5rem;
         transition: right 0.4s cubic-bezier(0.4, 0, 0.2, 1);
         box-shadow: -10px 0 25px rgba(0, 0, 0, 0.1);
         z-index: 1002;
@@ -249,8 +267,8 @@ body{
     .navbar-toggle { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; background: transparent; border: none; cursor: pointer; padding: 5px; width: 40px; height: 40px; flex-shrink: 0; z-index: 1005; position: relative; }
     .navbar-logo { flex: 1; min-width: 0; overflow: hidden; }
     .logo-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .navbar-actions { flex-shrink: 0; }
-    .navbar-actions .btn-login { display: none; }
+    .navbar-actions { flex-shrink: 0; display: flex; align-items: center; gap: 8px; }
+    .navbar-actions .btn-login { display: inline-flex; align-items: center; justify-content: center; padding: 6px 12px; font-size: 0.8rem; white-space: nowrap; }
     .navbar-toggle span { display: block; width: 24px; height: 2px; background: #ff6b00; border-radius: 0; transition: transform 0.3s ease, opacity 0.3s ease; }
     .navbar-toggle.active span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
     .navbar-toggle.active span:nth-child(2) { opacity: 0; }
@@ -1037,31 +1055,8 @@ window.logout = function() {
         window.location.href = "login.html";
     }
 }
-
-document.addEventListener('DOMContentLoaded', function() {
-    const menuToggle = document.getElementById('mobile-menu-toggle');
-    const navLinks = document.querySelector('.navbar-links');
-    if (menuToggle && navLinks) {
-        menuToggle.addEventListener('click', () => {
-            navLinks.classList.toggle('active');
-            menuToggle.classList.toggle('active');
-            document.body.classList.toggle('nav-open');
-        });
-    }
-    document.querySelectorAll('.nav-dropdown .nav-link').forEach(button => {
-        button.addEventListener('click', function(e) {
-            if (window.innerWidth <= 900) {
-                e.preventDefault();
-                const dropdown = this.closest('.nav-dropdown');
-                document.querySelectorAll('.nav-dropdown.open').forEach(openDropdown => {
-                    if (openDropdown !== dropdown) { openDropdown.classList.remove('open'); }
-                });
-                dropdown.classList.toggle('open');
-            }
-        });
-    });
-});
 </script>
+<script src="mobile-nav.js"></script>
 
 <!-- Deferred Analytics & Ads to eliminate Total Blocking Time -->
 <script>
