@@ -246,7 +246,7 @@
                 <!-- Left Column -->
                 <div class="hero-left">
                     <div class="hero-badge">
-                        ⚡ Trusted by <span data-student-count>100K+</span> Students Across India
+                        ⚡ Trusted by <span data-student-count>100K+</span> Students
                     </div>
                     <h1>
                         <span class="heading-line">Free Mock Tests for</span>
@@ -1217,7 +1217,12 @@
     function onScroll() {
         var y = window.scrollY || window.pageYOffset;
         if (btn) btn.style.display = y > 450 ? 'flex' : 'none';
-        if (mobileCta) mobileCta.style.transform = y > 300 ? 'translateY(0)' : 'translateY(100%)';
+        // Threshold raised past the hero's own CTA buttons (which scroll out
+        // of view around y=582 on a typical mobile viewport) so this sticky
+        // bar never appears while the hero's "Start Free Mock Test" button
+        // is still on screen - avoids two near-identical CTAs competing for
+        // attention at once.
+        if (mobileCta) mobileCta.style.transform = y > 620 ? 'translateY(0)' : 'translateY(100%)';
     }
     if (btn) btn.addEventListener('click', function() { window.scrollTo({ top: 0, behavior: 'smooth' }); });
     window.addEventListener('scroll', onScroll, { passive: true });

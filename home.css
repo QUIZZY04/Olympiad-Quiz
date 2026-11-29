@@ -1412,7 +1412,16 @@ img {
     .hero-grid { grid-template-columns: 1fr; text-align: center; }
     .hero-left { max-width: 100%; margin: 0 auto; }
     .hero-social-proof { justify-content: center; }
-    .hero-badge { margin-left: auto; margin-right: auto; }
+    .hero-badge {
+        margin-left: auto;
+        margin-right: auto;
+        /* If the shortened text still wraps to 2 lines on very narrow
+           screens, a 9999px pill radius looks like an odd bulging shape
+           rather than a clean rounded rectangle - this caps it. */
+        border-radius: 16px;
+        text-align: center;
+        white-space: normal;
+    }
     .hero-subheading { margin-left: auto; margin-right: auto; }
     .hero-buttons { justify-content: center; }
     .hero-right { justify-content: center; margin-top: 40px; }
@@ -1913,6 +1922,14 @@ img {
         box-shadow: 0 -4px 20px rgba(0,0,0,0.18);
         transform: translateY(100%);
         transition: transform 0.35s cubic-bezier(0.4,0,0.2,1);
+    }
+    /* The site-wide WhatsApp widget (chatbot.js, #oq-wa-button) defaults to
+       bottom:25px, which collides with this sticky bar once it slides in
+       (both fixed to the same bottom-right corner at the same time). Only
+       this page has the sticky bar, so only this page needs the widget
+       shifted up to clear it. */
+    #oq-wa-button {
+        bottom: 90px !important;
     }
 }
 
