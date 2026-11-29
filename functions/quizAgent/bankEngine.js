@@ -377,12 +377,19 @@ async function crossVerifyQuestions({
     generatorProviderUsed === "openai" && geminiKey ? "gemini" :
     (openAIKey ? "openai" : "gemini");
 
-  const CHUNK_SIZE = 10;
+  const CHUNK_SIZE = 12;
   const verdicts = new Map();
 
+  const chunks = [];
   for (let i = 0; i < items.length; i += CHUNK_SIZE) {
-    const chunk = items.slice(i, i + CHUNK_SIZE);
-    const prompt = `You are an independent SOF Olympiad Answer-Key Auditor for ${subject}.
+    chunks.push(items.slice(i, i + CHUNK_SIZE));
+  }
+
+  // Run verification chunks with bounded concurrency (2 at a time) for speed without rate spikes
+  for (let cIdx = 0; cIdx < chunks.length; cIdx += 2) {
+    const pair = chunks.slice(cIdx, cIdx + 2);
+    await Promise.all(pair.map(async (chunk) => {
+      const prompt = `You are an independent SOF Olympiad Answer-Key Auditor for ${subject}.
 Solve each multiple-choice question below from scratch, showing NO bias toward any option order.
 
 ${chunk.map((q, idx) => `${idx + 1}. [id: ${q.id}]\n${q.q}${q.svg_data ? `\n[Accompanying SVG Diagram: ${q.svg_data.slice(0, 1200)}]` : ""}\nA) ${q.o[0]}\nB) ${q.o[1]}\nC) ${q.o[2]}\nD) ${q.o[3]}`).join("\n\n")}
@@ -390,23 +397,24 @@ ${chunk.map((q, idx) => `${idx + 1}. [id: ${q.id}]\n${q.q}${q.svg_data ? `\n[Acc
 Return ONLY a raw JSON array:
 [{"id":"<exact id>","correct_option":"A"|"B"|"C"|"D","reason":"1 concise verification line"}]`;
 
-    try {
-      const raw = await callSpecificProvider({
-        provider: verifierProvider,
-        openAIKey,
-        geminiKey,
-        prompt
-      });
-      for (const entry of raw) {
-        const letter = String(entry?.correct_option || "").trim().toUpperCase();
-        const idx = ANSWER_LETTERS.indexOf(letter);
-        if (idx !== -1 && entry?.id) {
-          verdicts.set(entry.id, { index: idx, reason: String(entry.reason || "").trim(), provider: verifierProvider });
+      try {
+        const raw = await callSpecificProvider({
+          provider: verifierProvider,
+          openAIKey,
+          geminiKey,
+          prompt
+        });
+        for (const entry of raw) {
+          const letter = String(entry?.correct_option || "").trim().toUpperCase();
+          const idx = ANSWER_LETTERS.indexOf(letter);
+          if (idx !== -1 && entry?.id) {
+            verdicts.set(entry.id, { index: idx, reason: String(entry.reason || "").trim(), provider: verifierProvider });
+          }
         }
+      } catch (err) {
+        console.warn(`Cross-verification chunk warning (${verifierProvider}):`, err.message);
       }
-    } catch (err) {
-      console.warn(`Cross-verification chunk warning (${verifierProvider}):`, err.message);
-    }
+    }));
   }
 
   const disputed = [];
@@ -587,6 +595,14 @@ async function generateQuestionBankPreview({
       const fp = fingerprintOf(item.q);
       if (seenFingerprints.has(fp)) continue;
 
+      const tokSet = tokenizeNormalized(item.q);
+      const isNearDup = seenTokenSets.some(existing => tokenJaccardSimilarity(tokSet, existing) >= 0.72);
+      if (isNearDup) continue;
+
+      // Reserve immediately before async Firestore lookup to avoid races under Promise.all
+      seenFingerprints.add(fp);
+      seenTokenSets.push(tokSet);
+
       if (db) {
         try {
           const fpSnap = await db.collection("quiz_question_fingerprints").doc(`c${c}_${sub}_${fp}`).get();
@@ -594,12 +610,6 @@ async function generateQuestionBankPreview({
         } catch (_) {}
       }
 
-      const tokSet = tokenizeNormalized(item.q);
-      const isNearDup = seenTokenSets.some(existing => tokenJaccardSimilarity(tokSet, existing) >= 0.72);
-      if (isNearDup) continue;
-
-      seenFingerprints.add(fp);
-      seenTokenSets.push(tokSet);
       item._fingerprint = fp;
       accepted.push(item);
     }
@@ -670,7 +680,7 @@ RETURN ONLY A RAW JSON ARRAY (NO markdown fences):
 ]`;
 
       const rawArray = await callSpecificProvider({
-        provider: generatorProvider,
+        provider: preferredProvider === "auto" ? "auto" : generatorProvider,
         openAIKey,
         geminiKey,
         prompt
@@ -729,8 +739,10 @@ RETURN ONLY A RAW JSON ARRAY (NO markdown fences):
     return collected.slice(0, targetQty);
   }
 
-  const regularItems = await generateSectionBatch(regTarget, false);
-  const achieverItems = await generateSectionBatch(achTarget, true);
+  const [regularItems, achieverItems] = await Promise.all([
+    generateSectionBatch(regTarget, false),
+    generateSectionBatch(achTarget, true)
+  ]);
   let allItems = [...regularItems, ...achieverItems];
 
   if (allItems.length === 0) {

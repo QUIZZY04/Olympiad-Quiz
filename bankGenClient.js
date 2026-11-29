@@ -247,7 +247,7 @@
     const customMinWords = minVal ? parseInt(minVal, 10) : null;
     const customMaxWords = maxVal ? parseInt(maxVal, 10) : null;
 
-    const WAVE_SIZE = 25;
+    const WAVE_SIZE = 12;
     const waves = [];
     for (const c of classes) {
       for (const s of subjects) {
