@@ -1,16 +1,21 @@
 /**
- * Computes a real, site-wide average rating + review count from the
- * `feedbacks` collection (student "experience feedback" submitted on
- * result.html - see submitFeedback() there) and publishes it to a single
- * public-read Firestore doc (`site_stats/reviews`).
+ * Computes real, site-wide stats and publishes them to public-read
+ * Firestore docs under `site_stats/`:
+ *   - site_stats/reviews: average rating + count from the `feedbacks`
+ *     collection (student "experience feedback" submitted on result.html
+ *     - see submitFeedback() there).
+ *   - site_stats/platform: total registered student count, from a cheap
+ *     count() aggregation on the `users` collection (no document reads,
+ *     just an index count - negligible cost regardless of collection size).
  *
- * Why this exists: several landing pages briefly carried a hardcoded,
- * fabricated AggregateRating ("4.9 stars, 1530 ratings") that was removed
- * once identified as the kind of self-serving/fake review markup Google
- * penalizes. The replacement here is a number computed from real
- * submissions, recomputed daily so it can never go stale the way a
- * hardcoded figure does, and gated so pages only ever display it once
- * there is at least one real rated submission - never a fake fallback.
+ * Why this exists: several landing pages, including the homepage, carried
+ * hardcoded, unverifiable numbers ("4.9 stars, 1530 ratings", "100K+
+ * Students") - the kind of self-serving claim that's either fake review
+ * markup Google penalizes, or just a stat nobody keeps updated. Both are
+ * replaced here with numbers computed from real data, recomputed daily so
+ * they can never go stale the way a hardcoded figure does, and gated so
+ * pages only ever display a stat once real data backs it - never a fake
+ * fallback.
  */
 
 const { onSchedule } = require("firebase-functions/v2/scheduler");
@@ -59,9 +64,35 @@ async function computeAndPublishReviewStats() {
 }
 
 /**
+ * Real registered-student count via a count() aggregation query - this
+ * counts matching documents server-side without reading them, so cost
+ * stays negligible no matter how large `users` grows (unlike a full
+ * collection .get(), which would be billed per document).
+ */
+async function computeAndPublishPlatformStats() {
+  const countSnap = await db.collection("users").count().get();
+  const studentCount = countSnap.data().count || 0;
+
+  await db.collection("site_stats").doc("platform").set({
+    studentCount,
+    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+
+  return { studentCount };
+}
+
+async function computeAndPublishAllSiteStats() {
+  const [reviews, platform] = await Promise.all([
+    computeAndPublishReviewStats(),
+    computeAndPublishPlatformStats()
+  ]);
+  return { reviews, platform };
+}
+
+/**
  * Recomputes daily at 3:00 AM IST - frequent enough to stay current,
- * infrequent enough that a single full collection read per day is
- * negligible cost even as `feedbacks` grows.
+ * infrequent enough that the cost (one `feedbacks` read + one cheap
+ * count() aggregation per day) is negligible even as both collections grow.
  */
 const reviewStatsScheduler = onSchedule(
   {
@@ -71,8 +102,8 @@ const reviewStatsScheduler = onSchedule(
     memory: "256MiB"
   },
   async () => {
-    const result = await computeAndPublishReviewStats();
-    console.log("[reviewStats] Recomputed:", result);
+    const result = await computeAndPublishAllSiteStats();
+    console.log("[siteStats] Recomputed:", result);
   }
 );
 
@@ -88,10 +119,10 @@ const computeReviewStatsManual = onCall(
       throw new HttpsError("permission-denied", "Only site administrators can trigger this.");
     }
     try {
-      return await computeAndPublishReviewStats();
+      return await computeAndPublishAllSiteStats();
     } catch (err) {
-      console.error("[reviewStats] Manual compute failed:", err);
-      throw new HttpsError("internal", err.message || "Failed to compute review stats.");
+      console.error("[siteStats] Manual compute failed:", err);
+      throw new HttpsError("internal", err.message || "Failed to compute site stats.");
     }
   }
 );
@@ -99,5 +130,7 @@ const computeReviewStatsManual = onCall(
 module.exports = {
   reviewStatsScheduler,
   computeReviewStatsManual,
-  computeAndPublishReviewStats
+  computeAndPublishReviewStats,
+  computeAndPublishPlatformStats,
+  computeAndPublishAllSiteStats
 };

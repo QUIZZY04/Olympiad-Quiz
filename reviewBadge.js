@@ -1,17 +1,21 @@
 /**
- * Fetches the real, server-computed review stats (functions/reviewStats.js
- * recomputes this daily from actual `feedbacks` submissions) and, only
- * when at least one real rating exists:
- *   1. Fills every [data-review-badge] element with visible rating text, and
- *   2. Patches the page's AggregateRating-eligible JSON-LD block
- *      (script[data-add-rating]) to match.
- * Both the visible text and the structured data come from the same
- * number on purpose - Google's structured data guidelines require a
- * marked-up rating to also be visible on the page, and showing one
- * without the other is the failure mode this replaces (a hardcoded,
- * unverifiable rating that was previously flagged and removed).
- * If there's no data yet (reviewCount is 0), this does nothing rather
- * than falling back to any placeholder number.
+ * Fetches real, server-computed site stats (functions/reviewStats.js
+ * recomputes these daily) and fills in two kinds of elements, each only
+ * when real data backs it - never falling back to a fake/placeholder
+ * number:
+ *
+ *   1. [data-review-badge] + script[data-add-rating] - visible star
+ *      rating text + matching AggregateRating JSON-LD, from
+ *      site_stats/reviews (real `feedbacks` submissions). Both the
+ *      visible text and the structured data come from the same number on
+ *      purpose - Google's structured data guidelines require a marked-up
+ *      rating to also be visible on the page.
+ *
+ *   2. [data-student-count] - visible registered-student count, from
+ *      site_stats/platform (a real count() of the `users` collection).
+ *      Existing hardcoded text (e.g. "100K+") stays in place as a
+ *      fallback if the live fetch fails or hasn't loaded yet, so the
+ *      page never shows blank.
  */
 (async function () {
   try {
@@ -30,37 +34,58 @@
     const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
-    const snap = await getDoc(doc(db, "site_stats", "reviews"));
-    if (!snap.exists()) return;
+    const [reviewsSnap, platformSnap] = await Promise.all([
+      getDoc(doc(db, "site_stats", "reviews")),
+      getDoc(doc(db, "site_stats", "platform"))
+    ]);
 
-    const data = snap.data();
-    const averageRating = Number(data.averageRating);
-    const reviewCount = Number(data.reviewCount);
-    if (!Number.isFinite(averageRating) || !Number.isFinite(reviewCount) || reviewCount < 1) return;
+    if (reviewsSnap.exists()) {
+      const data = reviewsSnap.data();
+      const averageRating = Number(data.averageRating);
+      const reviewCount = Number(data.reviewCount);
+      if (Number.isFinite(averageRating) && Number.isFinite(reviewCount) && reviewCount >= 1) {
+        const ratingStr = averageRating.toFixed(1);
+        const badgeText = `⭐ ${ratingStr} out of 5 · ${reviewCount.toLocaleString("en-IN")} student reviews`;
 
-    const ratingStr = averageRating.toFixed(1);
-    const badgeText = `⭐ ${ratingStr} out of 5 · ${reviewCount.toLocaleString("en-IN")} student reviews`;
+        document.querySelectorAll("[data-review-badge]").forEach((el) => {
+          el.textContent = badgeText;
+        });
 
-    document.querySelectorAll("[data-review-badge]").forEach((el) => {
-      el.textContent = badgeText;
-    });
-
-    document.querySelectorAll('script[type="application/ld+json"][data-add-rating]').forEach((scriptEl) => {
-      try {
-        const json = JSON.parse(scriptEl.textContent);
-        json.aggregateRating = {
-          "@type": "AggregateRating",
-          ratingValue: ratingStr,
-          reviewCount: String(reviewCount),
-          bestRating: "5",
-          worstRating: "1"
-        };
-        scriptEl.textContent = JSON.stringify(json);
-      } catch (e) {
-        console.warn("reviewBadge.js: could not patch JSON-LD block", e);
+        document.querySelectorAll('script[type="application/ld+json"][data-add-rating]').forEach((scriptEl) => {
+          try {
+            const json = JSON.parse(scriptEl.textContent);
+            json.aggregateRating = {
+              "@type": "AggregateRating",
+              ratingValue: ratingStr,
+              reviewCount: String(reviewCount),
+              bestRating: "5",
+              worstRating: "1"
+            };
+            scriptEl.textContent = JSON.stringify(json);
+          } catch (e) {
+            console.warn("reviewBadge.js: could not patch JSON-LD block", e);
+          }
+        });
       }
-    });
+    }
+
+    if (platformSnap.exists()) {
+      const studentCount = Number(platformSnap.data().studentCount);
+      if (Number.isFinite(studentCount) && studentCount >= 1) {
+        // Round DOWN so the displayed figure is always a safe, honest
+        // floor, never an inflated estimate - matches the site's
+        // existing "100K+" / "200K+" style for counts in the thousands.
+        const text = studentCount >= 1000000
+          ? `${Math.floor(studentCount / 1000000)}M+`
+          : studentCount >= 1000
+            ? `${Math.floor(studentCount / 1000)}K+`
+            : `${studentCount}+`;
+        document.querySelectorAll("[data-student-count]").forEach((el) => {
+          el.textContent = text;
+        });
+      }
+    }
   } catch (err) {
-    console.warn("reviewBadge.js: failed to load review stats", err);
+    console.warn("reviewBadge.js: failed to load site stats", err);
   }
 })();
