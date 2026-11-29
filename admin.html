@@ -479,6 +479,156 @@ border-top:1px solid var(--border);
         </div>
     </div>
 
+    <div class="panel" style="border-top: 2px solid #0ea5e9;">
+        <div class="panel-header">
+            <h2 style="color: #0284c7;">✨ Auto Question Bank Generator &amp; Preview (Mock &amp; Chapterwise)</h2>
+        </div>
+        <div class="panel-content">
+            <div style="background: linear-gradient(135deg, rgba(14,165,233,0.06), rgba(37,99,235,0.06)); border: 1px solid rgba(14,165,233,0.28); border-radius: 12px; padding: 14px 18px; margin-bottom: 18px;">
+                <div style="font-weight: 800; font-size: 14px; color: #0369a1; margin-bottom: 4px;">
+                    🧠 Dual-AI Pipeline (Gemini + ChatGPT Cross-Verification) • Strict Syllabus &amp; SOF Quality Gate
+                </div>
+                <div style="font-size: 12px; color: #475569; line-height: 1.6;">
+                    • <b>Word Count Rule:</b> Class 1–5 strictly enforced at <b>20–40 words</b> · Class 6–8 (25–45 Reg / 35–65 Ach) · Class 9–10 (30–50 Reg / 40–70 Ach).<br>
+                    • <b>SVGs &amp; Numericals:</b> Enforces inline <code>&lt;svg&gt;</code> diagrams on visual topics, numerical calculation quotas in <b>Maths (≥55%) &amp; Science (≥35%)</b>, deduplication against existing DB questions, and random A/B/C/D answer spread.<br>
+                    • <b>Preview Before Upload:</b> Inspect questions, SVGs, word counts, and Gemini ↔ ChatGPT verification verdicts before publishing to Firebase.
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1.2fr 1fr; gap:16px; margin-bottom:16px;">
+                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
+                        <label style="margin:0; font-weight:700; font-size:13px; color:#0f172a;">🎯 Classes</label>
+                        <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                            <button type="button" onclick="window.gbSelectClassPreset('1-5')" style="background:#0284c7; color:#fff; border:none; padding:4px 8px; border-radius:6px; font-size:11px; cursor:pointer;">1–5</button>
+                            <button type="button" onclick="window.gbSelectClassPreset('6-10')" style="background:#0284c7; color:#fff; border:none; padding:4px 8px; border-radius:6px; font-size:11px; cursor:pointer;">6–10</button>
+                            <button type="button" onclick="window.gbSelectClassPreset('all')" style="background:#334155; color:#fff; border:none; padding:4px 8px; border-radius:6px; font-size:11px; cursor:pointer;">All</button>
+                            <button type="button" onclick="window.gbSelectClassPreset('none')" style="background:#e2e8f0; color:#334155; border:none; padding:4px 8px; border-radius:6px; font-size:11px; cursor:pointer;">Clear</button>
+                        </div>
+                    </div>
+                    <div style="display:grid; grid-template-columns: repeat(5, 1fr); gap:6px;">
+                        <label style="display:flex; align-items:center; gap:5px; font-size:12px; font-weight:600; cursor:pointer; margin:0;"><input type="checkbox" class="gb-class-chk" value="1" onchange="window.gbRenderTopicPicker(); window.gbSyncWordDefaults();" checked> C1</label>
+                        <label style="display:flex; align-items:center; gap:5px; font-size:12px; font-weight:600; cursor:pointer; margin:0;"><input type="checkbox" class="gb-class-chk" value="2" onchange="window.gbRenderTopicPicker(); window.gbSyncWordDefaults();"> C2</label>
+                        <label style="display:flex; align-items:center; gap:5px; font-size:12px; font-weight:600; cursor:pointer; margin:0;"><input type="checkbox" class="gb-class-chk" value="3" onchange="window.gbRenderTopicPicker(); window.gbSyncWordDefaults();"> C3</label>
+                        <label style="display:flex; align-items:center; gap:5px; font-size:12px; font-weight:600; cursor:pointer; margin:0;"><input type="checkbox" class="gb-class-chk" value="4" onchange="window.gbRenderTopicPicker(); window.gbSyncWordDefaults();"> C4</label>
+                        <label style="display:flex; align-items:center; gap:5px; font-size:12px; font-weight:600; cursor:pointer; margin:0;"><input type="checkbox" class="gb-class-chk" value="5" onchange="window.gbRenderTopicPicker(); window.gbSyncWordDefaults();"> C5</label>
+                        <label style="display:flex; align-items:center; gap:5px; font-size:12px; font-weight:600; cursor:pointer; margin:0;"><input type="checkbox" class="gb-class-chk" value="6" onchange="window.gbRenderTopicPicker(); window.gbSyncWordDefaults();"> C6</label>
+                        <label style="display:flex; align-items:center; gap:5px; font-size:12px; font-weight:600; cursor:pointer; margin:0;"><input type="checkbox" class="gb-class-chk" value="7" onchange="window.gbRenderTopicPicker(); window.gbSyncWordDefaults();"> C7</label>
+                        <label style="display:flex; align-items:center; gap:5px; font-size:12px; font-weight:600; cursor:pointer; margin:0;"><input type="checkbox" class="gb-class-chk" value="8" onchange="window.gbRenderTopicPicker(); window.gbSyncWordDefaults();"> C8</label>
+                        <label style="display:flex; align-items:center; gap:5px; font-size:12px; font-weight:600; cursor:pointer; margin:0;"><input type="checkbox" class="gb-class-chk" value="9" onchange="window.gbRenderTopicPicker(); window.gbSyncWordDefaults();"> C9</label>
+                        <label style="display:flex; align-items:center; gap:5px; font-size:12px; font-weight:600; cursor:pointer; margin:0;"><input type="checkbox" class="gb-class-chk" value="10" onchange="window.gbRenderTopicPicker(); window.gbSyncWordDefaults();"> C10</label>
+                    </div>
+                </div>
+
+                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <label style="margin:0; font-weight:700; font-size:13px; color:#0f172a;">📘 Subjects</label>
+                        <div style="display:flex; gap:4px;">
+                            <button type="button" onclick="window.gbSelectAllSubjects(true)" style="background:#334155; color:#fff; border:none; padding:4px 8px; border-radius:6px; font-size:11px; cursor:pointer;">All</button>
+                            <button type="button" onclick="window.gbSelectAllSubjects(false)" style="background:#e2e8f0; color:#334155; border:none; padding:4px 8px; border-radius:6px; font-size:11px; cursor:pointer;">Clear</button>
+                        </div>
+                    </div>
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;">
+                        <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; cursor:pointer; margin:0;"><input type="checkbox" class="gb-sub-chk" value="maths" onchange="window.gbRenderTopicPicker();" checked> Maths (IMO)</label>
+                        <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; cursor:pointer; margin:0;"><input type="checkbox" class="gb-sub-chk" value="science" onchange="window.gbRenderTopicPicker();"> Science (NSO)</label>
+                        <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; cursor:pointer; margin:0;"><input type="checkbox" class="gb-sub-chk" value="english" onchange="window.gbRenderTopicPicker();"> English (IEO)</label>
+                        <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; cursor:pointer; margin:0;"><input type="checkbox" class="gb-sub-chk" value="reasoning" onchange="window.gbRenderTopicPicker();"> Reasoning</label>
+                        <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; cursor:pointer; margin:0;"><input type="checkbox" class="gb-sub-chk" value="igko" onchange="window.gbRenderTopicPicker();"> GK (IGKO)</label>
+                    </div>
+                </div>
+            </div>
+
+            <div id="gbTopicPickerWrap" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px; margin-bottom:16px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                    <span id="gbTopicPickerTitle" style="font-weight:700; font-size:13px; color:#0f172a;">📚 Chapters</span>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" id="gbCoverageBtn" onclick="window.gbCheckCoverage()" style="background:#0284c7; color:#fff; border:none; padding:5px 10px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">📊 Check DB Coverage</button>
+                        <button type="button" onclick="window.gbSelectLowCoverageTopics()" style="background:#f59e0b; color:#fff; border:none; padding:5px 10px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">⚡ Pick Low Coverage (&lt;15)</button>
+                        <button type="button" onclick="window.gbToggleAllTopics(true)" style="background:#e2e8f0; color:#334155; border:none; padding:5px 8px; border-radius:6px; font-size:11px; cursor:pointer;">Select All</button>
+                        <button type="button" onclick="window.gbToggleAllTopics(false)" style="background:#e2e8f0; color:#334155; border:none; padding:5px 8px; border-radius:6px; font-size:11px; cursor:pointer;">Clear</button>
+                    </div>
+                </div>
+                <div id="gbTopicGrid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap:8px;"></div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-bottom:10px;">
+                <div>
+                    <label style="font-size:12px;">Questions / Batch (Max 30)</label>
+                    <input type="number" id="gbCount" value="15" min="1" max="30">
+                </div>
+                <div>
+                    <label style="font-size:12px;">Section Type</label>
+                    <select id="gbMode" onchange="window.gbSyncWordDefaults()">
+                        <option value="balanced" selected>Balanced SOF (80% Reg + 20% Ach)</option>
+                        <option value="regular">Regular Only (1 Mark)</option>
+                        <option value="achiever">Achievers HOTS Only (2 Marks)</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="font-size:12px;">AI Generator Provider</label>
+                    <select id="gbProvider">
+                        <option value="auto" selected>Auto (Gemini → OpenAI)</option>
+                        <option value="gemini">Google Gemini</option>
+                        <option value="openai">OpenAI ChatGPT</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="font-size:12px;">Min Words (Optional)</label>
+                    <input type="number" id="gbMinWords" min="10" max="80" placeholder="20 (Class 1-5 default)">
+                </div>
+                <div>
+                    <label style="font-size:12px;">Max Words (Optional)</label>
+                    <input type="number" id="gbMaxWords" min="15" max="120" placeholder="40 (Class 1-5 default)">
+                </div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                <span id="gbWordRuleNote" style="font-size:11px; color:#0369a1; font-weight:600;">Active Rule: Class 1–5 strictly enforced at 20–40 words.</span>
+                <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; cursor:pointer; margin:0; color:#047857;">
+                    <input type="checkbox" id="gbCrossVerify" checked> Enable Cross-Model Answer Verification (Gemini ↔ ChatGPT)
+                </label>
+            </div>
+
+            <button type="button" id="gbGenerateBtn" class="upload" onclick="window.gbStartBatchPreview()" style="width:100%; background:linear-gradient(135deg, #0284c7, #2563eb); padding:13px; font-size:14px;">
+                ✨ Generate &amp; Preview Questions
+            </button>
+
+            <div style="margin-top:14px;">
+                <div id="gbProgressLabel" style="font-size:12px; font-weight:700; color:#475569; margin-bottom:4px;">Ready. Uses server-side Firebase keys securely.</div>
+                <div style="width:100%; height:8px; background:#e2e8f0; border-radius:4px; overflow:hidden;">
+                    <div id="gbProgressBar" style="width:0%; height:100%; background:linear-gradient(90deg, #0284c7, #10b981); transition:width 0.3s;"></div>
+                </div>
+                <div id="gbLogConsole" style="background:#0f172a; border-radius:8px; padding:10px 12px; font-family:Consolas, monospace; font-size:11.5px; max-height:140px; overflow-y:auto; margin-top:8px; color:#38bdf8;">
+                    <div>Auto Question Bank Generator Ready. Select Class/Subject/Chapters and click Generate.</div>
+                </div>
+            </div>
+
+            <div style="margin-top:18px;">
+                <div id="gbPreviewSummary" style="display:none; flex-wrap:wrap; gap:12px; padding:10px 14px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; font-size:12px; margin-bottom:10px;"></div>
+                <div id="gbPreviewToolbar" style="display:none; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" onclick="window.gbSetPreviewFilter('all')" style="background:#334155; color:#fff; border:none; padding:5px 10px; border-radius:6px; font-size:11px; cursor:pointer;">All</button>
+                        <button type="button" onclick="window.gbSetPreviewFilter('verified')" style="background:#047857; color:#fff; border:none; padding:5px 10px; border-radius:6px; font-size:11px; cursor:pointer;">Verified ✅</button>
+                        <button type="button" onclick="window.gbSetPreviewFilter('review')" style="background:#d97706; color:#fff; border:none; padding:5px 10px; border-radius:6px; font-size:11px; cursor:pointer;">Needs Review ⚠️</button>
+                        <button type="button" onclick="window.gbSetPreviewFilter('svg')" style="background:#0284c7; color:#fff; border:none; padding:5px 10px; border-radius:6px; font-size:11px; cursor:pointer;">With SVG 🖼️</button>
+                        <button type="button" onclick="window.gbSetPreviewFilter('numerical')" style="background:#4338ca; color:#fff; border:none; padding:5px 10px; border-radius:6px; font-size:11px; cursor:pointer;">Numerical 🔢</button>
+                    </div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" onclick="window.gbToggleSelectBatch('verified')" style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:5px 10px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">Select Verified</button>
+                        <button type="button" onclick="window.gbToggleSelectBatch('all')" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:5px 10px; border-radius:6px; font-size:11px; cursor:pointer;">Select All</button>
+                        <button type="button" onclick="window.gbToggleSelectBatch('none')" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:5px 10px; border-radius:6px; font-size:11px; cursor:pointer;">Deselect All</button>
+                    </div>
+                </div>
+                <div id="gbPreviewList">
+                    <p style="color:var(--muted); text-align:center; padding:16px; font-size:13px;">No preview batch generated yet.</p>
+                </div>
+                <button type="button" id="gbPublishBtn" class="upload" onclick="window.gbPublishSelected()" style="display:none; width:100%; margin-top:12px; background:#059669; padding:14px; font-size:15px;">
+                    🚀 Approve &amp; Upload Selected Questions to Firebase
+                </button>
+            </div>
+        </div>
+    </div>
+
     <div class="panel" style="border-top: 2px solid var(--accent);">
         <div class="panel-header">
             <h2 style="color: var(--accent);">🏆 Achiever Question Import (JSON)</h2>
@@ -2662,6 +2812,9 @@ window.firebaseCollection = collection;
 window.firebaseGetDoc = getDoc;
 window.firebaseTimestamp = Timestamp;
 window.firebaseServerTimestamp = serverTimestamp;
+window.firebaseFunctions = functions;
+window.firebaseHttpsCallable = httpsCallable;
+window.sofTopics = sofTopics;
 
 const quill = new Quill('#email-editor', {
     theme: 'snow',
@@ -2815,6 +2968,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     else if (headerText.includes('User Activity Log')) { window.initUserActivityLog(); }
                     else if (headerText.includes('Search & Manage Questions')) { window.loadQuestions(); }
                     else if (headerText.includes('AI Monday Live Quiz Agent')) { window.initQuizAgentPanel && window.initQuizAgentPanel(); }
+                    else if (headerText.includes('Auto Question Bank Generator')) { window.initQuestionBankGeneratorPanel && window.initQuestionBankGeneratorPanel(); }
                     else if (headerText.includes('Schedule Weekly Test')) { window.updateSessSuggestions && window.updateSessSuggestions(); }
                     panel.dataset.loaded = 'true';
                 }
@@ -9778,6 +9932,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 <script src="quizAgentLive.js?t=20261007_v9"></script>
+<script src="bankGenClient.js?v=1"></script>
 
 
 <!-- Deferred Analytics to eliminate Total Blocking Time -->

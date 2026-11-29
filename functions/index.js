@@ -1462,6 +1462,15 @@ const {
 exports.mondayLiveQuizScheduler = mondayLiveQuizScheduler;
 exports.generateMondayQuizManual = generateMondayQuizManual;
 
+const {
+  getQuestionBankCoverage,
+  generateQuestionBankPreview,
+  publishQuestionBankBatch,
+} = require("./quizAgent/bankScheduler");
+exports.getQuestionBankCoverage = getQuestionBankCoverage;
+exports.generateQuestionBankPreview = generateQuestionBankPreview;
+exports.publishQuestionBankBatch = publishQuestionBankBatch;
+
 /**
  * Admin-only: send a one-off WhatsApp broadcast to a filtered slice of
  * the `users` collection. Mirrors the exact admin check already used by

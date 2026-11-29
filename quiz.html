@@ -1476,7 +1476,7 @@ try {
 
         const snap = await getDocs(qBase);
         questions = snap.docs.map(d => ({ ...d.data(), id: d.id, isAchiever: d.data().isAchiever === true }));
-            
+
             // Shuffle questions to ensure random selection and order for mock and chapterwise tests
             for (let i = questions.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
@@ -1551,14 +1551,22 @@ const imgDiv = document.getElementById("questionImage");
 imgDiv.innerHTML = "";
 imgDiv.style.display = "none";
 
-const imageName = q.image_name || q.image_url;
+const svgInline = (typeof q.svg_data === "string" && q.svg_data.trim()) ? q.svg_data.trim() : "";
+const rawImageField = q.image_name || q.image_url;
+const imageName = svgInline || (typeof rawImageField === "string" && !rawImageField.trim().startsWith("svg_inline_") ? rawImageField : "");
 
 if (imageName && imageName.toLowerCase() !== "none" && imageName.toLowerCase() !== "null") {
     try {
         let finalUrl = imageName;
             
             if (typeof finalUrl === 'string' && (finalUrl.trim().toLowerCase().startsWith("<svg") || finalUrl.trim().toLowerCase().startsWith("&lt;svg"))) {
-                let rawSvg = finalUrl.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+                let rawSvg = finalUrl
+                    .replace(/&lt;/g, '<')
+                    .replace(/&gt;/g, '>')
+                    .replace(/&quot;/g, '"')
+                    .replace(/&apos;/g, "'")
+                    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+                    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
                 finalUrl = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(rawSvg)));
             } else if (typeof finalUrl === 'string' && !finalUrl.startsWith("http") && !finalUrl.startsWith("data:")) {
                 const storageRef = ref(storage, `question_images/${finalUrl}`);

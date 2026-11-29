@@ -265,6 +265,7 @@ const generateMondayQuizManual = onCall(
 
 module.exports = {
   getComingSundayDateStr,
+  resolveApiKeys,
   mondayLiveQuizScheduler,
   generateMondayQuizManual,
   runMondayQuizPipeline
