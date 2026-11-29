@@ -72,13 +72,13 @@
     if (platformSnap.exists()) {
       const studentCount = Number(platformSnap.data().studentCount);
       if (Number.isFinite(studentCount) && studentCount >= 1) {
-        // Round DOWN so the displayed figure is always a safe, honest
-        // floor, never an inflated estimate - matches the site's
-        // existing "100K+" / "200K+" style for counts in the thousands.
+        // One decimal place for thousands/millions (e.g. "3.3K+") rather
+        // than a coarse floor - still rounds to the nearest 0.1 (never
+        // inflated beyond normal rounding), just more precise than "3K+".
         const text = studentCount >= 1000000
-          ? `${Math.floor(studentCount / 1000000)}M+`
+          ? `${(studentCount / 1000000).toFixed(1)}M+`
           : studentCount >= 1000
-            ? `${Math.floor(studentCount / 1000)}K+`
+            ? `${(studentCount / 1000).toFixed(1)}K+`
             : `${studentCount}+`;
         document.querySelectorAll("[data-student-count]").forEach((el) => {
           el.textContent = text;
