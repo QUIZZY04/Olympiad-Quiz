@@ -1478,6 +1478,11 @@ const {
 exports.reviewStatsScheduler = reviewStatsScheduler;
 exports.computeReviewStatsManual = computeReviewStatsManual;
 
+const {
+  backfillFeedbackNamesManual,
+} = require("./backfillFeedbackNames");
+exports.backfillFeedbackNamesManual = backfillFeedbackNamesManual;
+
 /**
  * Admin-only: send a one-off WhatsApp broadcast to a filtered slice of
  * the `users` collection. Mirrors the exact admin check already used by

@@ -850,6 +850,25 @@ const app=initializeApp(firebaseConfig);
 const auth=getAuth(app);
 const db=initializeFirestore(app, { experimentalForceLongPolling: true });
 
+// Firebase Auth's displayName is frequently unset, so a logged-in user's
+// own profile (users/{uid}) is checked for a real name before falling
+// back to "Student". A user can always read their own profile doc
+// (firestore.rules allows request.auth.uid == userId), so this lookup
+// works here even though the same lookup for OTHER users' docs doesn't.
+async function resolveSubmitterName(currentUser) {
+    if (!currentUser) return "Student";
+    if (currentUser.displayName) return currentUser.displayName;
+    try {
+        const uSnap = await getDoc(doc(db, "users", currentUser.uid));
+        if (uSnap.exists()) {
+            const uData = uSnap.data();
+            if (uData.name) return uData.name;
+            if (uData.fullName) return uData.fullName;
+        }
+    } catch (e) {}
+    return "Student";
+}
+
 // AUTH GUARD: Optimistic Redirect
 onAuthStateChanged(auth, async (user) => {
     if (user) {
@@ -1386,7 +1405,7 @@ window.submitDashboardFeedback = async () => {
     try {
         await addDoc(collection(db, "feedbacks"), {
             uid: auth.currentUser?.uid || "anonymous",
-            name: auth.currentUser?.displayName || "Student",
+            name: await resolveSubmitterName(auth.currentUser),
             email: auth.currentUser?.email || "N/A",
             rating: rating + " Star",
             category: "General Feedback",

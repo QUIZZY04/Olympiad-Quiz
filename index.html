@@ -1108,7 +1108,7 @@
     // Render fallback immediately on load
     renderTestimonialGrid();
 
-    async function loadTestimonials({ db, collection, query, orderBy, getDocs, getDoc, doc }) {
+    async function loadTestimonials({ db, collection, query, orderBy, getDocs }) {
         let realFeedbacks = [];
         const collectionsToTry = ["experience_feedback", "experienceFeedback", "feedbacks", "testimonials", "feedback"];
 
@@ -1123,16 +1123,22 @@
                     const qFallback = query(collection(db, colName));
                     snap = await getDocs(qFallback);
                 }
-                snap.forEach(doc => {
-                    const data = doc.data();
+                realFeedbacks = snap.docs.map(docSnap => {
+                    const data = docSnap.data();
                     const text = String(data.suggestion || data.comment || data.feedback || data.message || data.review || data.experience || data.text || "").trim();
-                    const resolvedName = data.name || data.studentName || data.fullName || data.userName || data.user || (data.email ? data.email.split('@')[0] : "Student");
-                    if (text.length > 10) {
-                        data.suggestion = text;
-                        data.name = resolvedName;
-                        realFeedbacks.push(data);
-                    }
-                });
+                    if (text.length <= 10) return null;
+                    // The submitter's real name, when available, is stored
+                    // directly on the feedback doc itself at submission
+                    // time (see result.html's submitFeedback -
+                    // resolveSubmitterName). A public page can't look up
+                    // another user's profile to patch a stale "Student"
+                    // placeholder after the fact (firestore.rules only
+                    // allows a user to read their own profile), so this
+                    // only trusts fields already present on the doc.
+                    data.suggestion = text;
+                    data.name = data.name || data.studentName || data.fullName || data.userName || data.user || (data.email ? data.email.split('@')[0] : "Student");
+                    return data;
+                }).filter(Boolean);
             } catch(e) {
                 console.warn(`Could not fetch from ${colName}:`, e.message);
             }

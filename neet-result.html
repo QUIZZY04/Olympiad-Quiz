@@ -183,12 +183,32 @@
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
     import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-    import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+    import { getFirestore, collection, addDoc, serverTimestamp, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
     const firebaseConfig = { apiKey: "AIzaSyB49W61ggHHJcAJ5WyYTmX13I8NofsggSY", authDomain: "olympiad-portal-d2a5e.firebaseapp.com", projectId: "olympiad-portal-d2a5e" };
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
+
+    // Firebase Auth's displayName is frequently unset, so a logged-in
+    // user's own profile (users/{uid}) is checked for a real name before
+    // falling back to "Student". A user can always read their own
+    // profile doc (firestore.rules allows request.auth.uid == userId),
+    // so this lookup works here even though the same lookup for OTHER
+    // users' docs doesn't.
+    async function resolveSubmitterName(currentUser) {
+        if (!currentUser) return "Student";
+        if (currentUser.displayName) return currentUser.displayName;
+        try {
+            const uSnap = await getDoc(doc(db, "users", currentUser.uid));
+            if (uSnap.exists()) {
+                const uData = uSnap.data();
+                if (uData.name) return uData.name;
+                if (uData.fullName) return uData.fullName;
+            }
+        } catch (e) {}
+        return "Student";
+    }
 
     window.openFeedback = () => document.getElementById("feedbackModal").style.display = "flex";
     window.closeFeedback = () => document.getElementById("feedbackModal").style.display = "none";
@@ -208,7 +228,7 @@
         try {
             await addDoc(collection(db, "feedbacks"), {
                 uid: currentUser?.uid || "anonymous",
-                name: currentUser?.displayName || "Student",
+                name: await resolveSubmitterName(currentUser),
                 email: currentUser?.email || "N/A",
                 rating: rating + " Star",
                 category: "General Feedback",
