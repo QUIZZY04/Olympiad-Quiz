@@ -19,7 +19,7 @@
  */
 
 const { onSchedule } = require("firebase-functions/v2/scheduler");
-const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https");
 const { db, admin } = require("./config");
 
 const TIME_ZONE = "Asia/Kolkata";
