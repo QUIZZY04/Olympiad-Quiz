@@ -28,9 +28,21 @@
       .trim()
       .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "")
       .replace(/<foreignObject[\s\S]*?>[\s\S]*?<\/foreignObject>/gi, "")
-      .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+      .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+      .replace(/javascript\s*:/gi, "");
     if (!/<svg[\s>]/i.test(clean) || !/<\/svg>/i.test(clean)) return "";
     return clean;
+  }
+
+  // Render SVG directly inline (avoids btoa Unicode errors with ×, π, ₹, ≤ etc.)
+  function renderSvgPreviewEl(svgRaw) {
+    const clean = sanitizeSvgForImg(svgRaw);
+    if (!clean) return "";
+    // Inject responsive sizing if not already present
+    const sized = clean.replace(/<svg\b/i,
+      '<svg style="max-width:100%;height:auto;display:block;margin:0 auto;" '
+    );
+    return `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;text-align:center;overflow:hidden;">${sized}</div>`;
   }
 
   function appendBankLog(msg, level = "info") {
@@ -395,15 +407,8 @@
       item.svg_data = value;
       const imgWrap = document.getElementById(`gbSvgPreview_${idx}`);
       if (imgWrap) {
-        const cleanSvg = sanitizeSvgForImg(value);
-        if (cleanSvg) {
-          const url = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(cleanSvg)));
-          imgWrap.innerHTML = `<img src="${url}" alt="SVG Preview" style="max-width:100%; max-height:180px; display:block; margin:0 auto;">`;
-          imgWrap.style.display = "block";
-        } else {
-          imgWrap.innerHTML = "";
-          imgWrap.style.display = "none";
-        }
+        const previewHtml = renderSvgPreviewEl(value);
+        imgWrap.innerHTML = previewHtml;
       }
       return;
     }
@@ -492,7 +497,7 @@
               : { label: "ℹ️ Unverified", bg: "#f8fafc", fg: "#475569", border: "#cbd5e1" };
 
       const cleanSvg = sanitizeSvgForImg(item.svg_data);
-      const svgImgUrl = cleanSvg ? "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(cleanSvg))) : "";
+      const svgPreviewHtml = renderSvgPreviewEl(item.svg_data);
       const topicOptions = getTopicsForClassSub(clsNum, item.subject)
         .map(t => `<option value="${escapeHtml(t.code)}" ${t.code === item.topic ? "selected" : ""}>${escapeHtml(t.code)} - ${escapeHtml(t.name)}</option>`)
         .join("");
@@ -533,8 +538,8 @@
               <textarea rows="3" oninput="window.gbUpdateItemField(${idx}, 'q', this.value)" style="margin:2px 0; font-size:13px; padding:8px;">${escapeHtml(item.q)}</textarea>
             </div>
 
-            <div id="gbSvgPreview_${idx}" style="display:${svgImgUrl ? "block" : "none"}; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px; text-align:center;">
-              ${svgImgUrl ? `<img src="${svgImgUrl}" alt="Diagram Preview" style="max-width:100%; max-height:180px; display:block; margin:0 auto;">` : ""}
+            <div id="gbSvgPreview_${idx}">
+              ${svgPreviewHtml}
             </div>
 
             <details style="font-size:11px; color:#475569;">
