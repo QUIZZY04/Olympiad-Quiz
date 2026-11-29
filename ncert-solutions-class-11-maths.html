@@ -3036,7 +3036,6 @@
   let currentCh = 1;
   const chapterCache = {};
 
-  async 
   function cleanChapterHtml(html) {
     if (!html) return '';
     if (!html.includes('<aside') && !html.includes('<!DOCTYPE') && !html.includes('<html')) {
@@ -3082,7 +3081,7 @@
     return clean.replace(/<aside[\s\S]*?<\/aside>/gi, '');
   }
 
-  function showChapter(n, updateHistory = true) {
+  async function showChapter(n, updateHistory = true) {
     // Sync mobile select & badge
     const mobSelect = document.getElementById('mobileChapterSelect');
     if (mobSelect) mobSelect.value = String(typeof num !== 'undefined' ? num : (typeof n !== 'undefined' ? n : currentCh));

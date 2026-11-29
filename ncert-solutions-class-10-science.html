@@ -835,7 +835,6 @@ $$\text{CuO}(s) + \text{H}_2(g) \xrightarrow{\Delta} \text{Cu}(s) + \text{H}_2\t
       }
     }
 
-    async 
   function cleanChapterHtml(html) {
     if (!html) return '';
     if (!html.includes('<aside') && !html.includes('<!DOCTYPE') && !html.includes('<html')) {
@@ -881,7 +880,7 @@ $$\text{CuO}(s) + \text{H}_2(g) \xrightarrow{\Delta} \text{Cu}(s) + \text{H}_2\t
     return clean.replace(/<aside[\s\S]*?<\/aside>/gi, '');
   }
 
-  function showChapter(chNum, updateHash = true) {
+  async function showChapter(chNum, updateHash = true) {
       if (chNum < 1 || chNum > 13) return;
       currentCh = chNum;
 

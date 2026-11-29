@@ -1333,7 +1333,6 @@
   const chapterCache = {};
   let currentCh = 1;
 
-  async 
   function cleanChapterHtml(html) {
     if (!html) return '';
     if (!html.includes('<aside') && !html.includes('<!DOCTYPE') && !html.includes('<html')) {
@@ -1379,7 +1378,7 @@
     return clean.replace(/<aside[\s\S]*?<\/aside>/gi, '');
   }
 
-  function showChapter(n, updateHistory = true) {
+  async function showChapter(n, updateHistory = true) {
     if (n < 1 || n > 12) return;
     currentCh = n;
 

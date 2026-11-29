@@ -775,7 +775,6 @@
     }
   }
 
-  async 
   function cleanChapterHtml(html) {
     if (!html) return '';
     if (!html.includes('<aside') && !html.includes('<!DOCTYPE') && !html.includes('<html')) {
@@ -821,7 +820,7 @@
     return clean.replace(/<aside[\s\S]*?<\/aside>/gi, '');
   }
 
-  function showChapter(num, scroll = true) {
+  async function showChapter(num, scroll = true) {
     if (num < 1 || num > 28) return;
     currentCh = num;
 

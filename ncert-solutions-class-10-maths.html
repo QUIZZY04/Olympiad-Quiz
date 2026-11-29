@@ -977,7 +977,6 @@ However, this contradicts the established mathematical fact that <strong>$\sqrt{
   let currentCh = 1;
   const chapterCache = {};
 
-  async 
   function cleanChapterHtml(html) {
     if (!html) return '';
     if (!html.includes('<aside') && !html.includes('<!DOCTYPE') && !html.includes('<html')) {
@@ -1023,7 +1022,7 @@ However, this contradicts the established mathematical fact that <strong>$\sqrt{
     return clean.replace(/<aside[\s\S]*?<\/aside>/gi, '');
   }
 
-  function showChapter(n, updateHistory = true) {
+  async function showChapter(n, updateHistory = true) {
     if (n < 1 || n > 14) return;
     currentCh = n;
 
