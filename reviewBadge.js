@@ -51,6 +51,22 @@
           el.textContent = badgeText;
         });
 
+        // Homepage trust-bar stat: separate rating/stars elements, kept
+        // hidden in markup until real data is ready to fill them in.
+        const starStr = "★".repeat(Math.round(averageRating)).padEnd(5, "☆");
+        document.querySelectorAll("[data-review-rating]").forEach((el) => {
+          el.textContent = `${ratingStr} / 5.0`;
+        });
+        document.querySelectorAll("[data-review-stars]").forEach((el) => {
+          el.textContent = starStr;
+        });
+        document.querySelectorAll("[data-rating-stat]").forEach((el) => {
+          el.style.display = "";
+        });
+        document.querySelectorAll("[data-rating-sep]").forEach((el) => {
+          el.style.display = "";
+        });
+
         document.querySelectorAll('script[type="application/ld+json"][data-add-rating]').forEach((scriptEl) => {
           try {
             const json = JSON.parse(scriptEl.textContent);
