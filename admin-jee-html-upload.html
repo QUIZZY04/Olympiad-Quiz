@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<title>Upload JEE Main HTML Test (Admin Only)</title>
+<link rel="canonical" href="https://olympiadquiz.org/admin-jee-html-upload.html">
+<style>
+    body{background:#f8fafc;color:#111827;font-family:'Poppins', sans-serif;padding:30px;max-width:720px;margin:0 auto;
+        background-image:
+            radial-gradient(circle at 0% 0%, rgba(37, 99, 235, 0.05) 0%, transparent 50%),
+            radial-gradient(circle at 100% 100%, rgba(37, 99, 235, 0.05) 0%, transparent 50%);
+        background-attachment: fixed;}
+    h1, h2{font-weight: 800; margin-bottom: 10px;}
+    #userInfo{color:#64748b;margin-bottom:20px;}
+    label{display:block;font-weight:700;font-size:13px;color:#334155;margin:16px 0 6px;text-transform:uppercase;letter-spacing:.4px}
+    input[type=text], input[type=number], select{width:100%;padding:11px 13px;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;font-family:inherit}
+    input[type=file]{margin-top:4px}
+    .row{display:flex;gap:14px}
+    .row > div{flex:1}
+    button{padding:12px 20px;background:#2563eb;border:none;margin-top:18px;margin-right:10px;cursor:pointer;font-weight:bold;border-radius:8px;color:white;transition:0.2s;font-family:inherit;font-size:14px}
+    button:hover{opacity:0.9;transform:translateY(-1px)}
+    button.danger{background:#dc2626}
+    #status{margin-top:15px;font-weight:bold}
+    .card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:20px;margin-top:16px}
+    .list-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #f1f5f9}
+    .list-item:last-child{border-bottom:none}
+    .list-item .meta{font-size:12.5px;color:#64748b}
+    .tag{display:inline-block;font-size:11px;font-weight:700;color:#2563eb;background:#eff6ff;padding:2px 8px;border-radius:999px;margin-left:6px}
+</style>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+</head>
+<body>
+
+<h1>📤 Upload JEE Main HTML Test (Admin Only)</h1>
+<p id="userInfo">Verifying session...</p>
+
+<div class="card">
+    <h2>New Test</h2>
+    <label>Test Title</label>
+    <input type="text" id="fTitle" placeholder="e.g. JEE Main 2027 — Physics Full Chapter Mock">
+
+    <div class="row">
+        <div>
+            <label>Category</label>
+            <select id="fCategory">
+                <option value="full">Full JEE Main Test (all 3 subjects)</option>
+                <option value="subject">Subject-wise MCQ Test</option>
+            </select>
+        </div>
+        <div id="subjectWrap" style="display:none">
+            <label>Subject</label>
+            <select id="fSubject">
+                <option value="Physics">Physics</option>
+                <option value="Chemistry">Chemistry</option>
+                <option value="Mathematics">Mathematics</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="row">
+        <div>
+            <label>Duration (shown on card, e.g. "60 min")</label>
+            <input type="text" id="fDuration" placeholder="60 min">
+        </div>
+        <div>
+            <label>Question Count (shown on card)</label>
+            <input type="number" id="fCount" placeholder="25">
+        </div>
+    </div>
+
+    <label>HTML File</label>
+    <input type="file" id="fFile" accept=".html,text/html">
+
+    <div>
+        <button onclick="uploadTest()">Upload Test</button>
+    </div>
+    <div id="status"></div>
+</div>
+
+<div class="card">
+    <h2>Existing Tests</h2>
+    <div id="list">Loading…</div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyB49W61ggHHJcAJ5WyYTmX13I8NofsggSY",
+    authDomain: "olympiad-portal-d2a5e.firebaseapp.com",
+    projectId: "olympiad-portal-d2a5e",
+    storageBucket: "olympiad-portal-d2a5e.firebasestorage.app",
+    messagingSenderId: "341855557503",
+    appId: "1:341855557503:web:5cb0c3a9ee424a6db0ec4a"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const adminEmail = "madhhu52@gmail.com";
+let currentUser = null;
+const MAX_HTML_LENGTH = 900000; // stay well under Firestore's 1 MiB document limit
+
+onAuthStateChanged(auth, (user) => {
+    if (user) {
+        const isAdmin = user.email && user.email.trim().toLowerCase() === adminEmail;
+        if (isAdmin) {
+            currentUser = user;
+            document.getElementById("userInfo").innerText = "Logged in as Admin: " + user.email;
+            loadList();
+        } else {
+            document.getElementById("status").innerText = "❌ Access denied. Redirecting...";
+            setTimeout(() => { window.location.replace("login.html"); }, 2000);
+        }
+    } else {
+        window.location.replace("login.html");
+    }
+});
+
+document.getElementById("fCategory").addEventListener("change", (e) => {
+    document.getElementById("subjectWrap").style.display = e.target.value === "subject" ? "block" : "none";
+});
+
+function readFileAsText(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsText(file);
+    });
+}
+
+window.uploadTest = async function () {
+    const statusDiv = document.getElementById("status");
+    const isCurrentUserAdmin = currentUser && currentUser.email && currentUser.email.trim().toLowerCase() === adminEmail;
+    if (!isCurrentUserAdmin) {
+        statusDiv.innerText = "❌ Unauthorized: You must be logged in as " + adminEmail;
+        return;
+    }
+
+    const title = document.getElementById("fTitle").value.trim();
+    const category = document.getElementById("fCategory").value;
+    const subject = document.getElementById("fSubject").value;
+    const duration = document.getElementById("fDuration").value.trim();
+    const questionCount = document.getElementById("fCount").value ? Number(document.getElementById("fCount").value) : null;
+    const file = document.getElementById("fFile").files[0];
+
+    if (!title) { statusDiv.innerText = "⚠️ Please enter a test title."; return; }
+    if (!file) { statusDiv.innerText = "⚠️ Please choose an HTML file."; return; }
+
+    try {
+        statusDiv.innerText = "⏳ Reading file…";
+        const html = await readFileAsText(file);
+
+        if (!html || !html.trim()) { statusDiv.innerText = "⚠️ The selected file is empty."; return; }
+        if (html.length > MAX_HTML_LENGTH) {
+            statusDiv.innerText = `❌ File too large (${(html.length / 1024).toFixed(0)} KB). Keep uploads under ${Math.floor(MAX_HTML_LENGTH / 1024)} KB.`;
+            return;
+        }
+
+        statusDiv.innerText = "⏳ Uploading test…";
+        const payload = {
+            title,
+            category,
+            subject: category === "subject" ? subject : null,
+            duration: duration || null,
+            questionCount,
+            html,
+            createdAt: serverTimestamp()
+        };
+        await addDoc(collection(db, "jee_html_tests"), payload);
+
+        statusDiv.innerText = "✅ Test uploaded successfully.";
+        document.getElementById("fTitle").value = "";
+        document.getElementById("fDuration").value = "";
+        document.getElementById("fCount").value = "";
+        document.getElementById("fFile").value = "";
+        loadList();
+    } catch (error) {
+        console.error(error);
+        statusDiv.innerText = "❌ Upload failed: " + error.message;
+    }
+};
+
+async function loadList() {
+    const listDiv = document.getElementById("list");
+    listDiv.innerText = "Loading…";
+    try {
+        const snap = await getDocs(query(collection(db, "jee_html_tests"), orderBy("createdAt", "desc")));
+        if (snap.empty) { listDiv.innerText = "No tests uploaded yet."; return; }
+        let html = "";
+        snap.forEach(docSnap => {
+            const d = docSnap.data();
+            const catLabel = d.category === "subject" ? (d.subject || "Subject-wise") : "Full Test";
+            html += `<div class="list-item">
+                <div>
+                    <b>${d.title || "Untitled"}</b>
+                    <span class="tag">${catLabel}</span>
+                    <div class="meta">${d.duration || "—"} · ${d.questionCount || "?"} questions · ${(d.html || "").length.toLocaleString()} chars</div>
+                </div>
+                <button class="danger" onclick="deleteTest('${docSnap.id}')">Delete</button>
+            </div>`;
+        });
+        listDiv.innerHTML = html;
+    } catch (e) {
+        listDiv.innerText = "❌ Failed to load: " + e.message;
+    }
+}
+
+window.deleteTest = async function (id) {
+    if (!confirm("Delete this test? This cannot be undone.")) return;
+    try {
+        await deleteDoc(doc(db, "jee_html_tests", id));
+        loadList();
+    } catch (e) {
+        alert("❌ Delete failed: " + e.message);
+    }
+};
+</script>
+
+<!-- Deferred Analytics to eliminate Total Blocking Time -->
+<script>
+  window.addEventListener('load', function() {
+    setTimeout(function() {
+      var gt = document.createElement('script');
+      gt.async = true;
+      gt.src = 'https://www.googletagmanager.com/gtag/js?id=G-ZN5D87BQXP';
+      document.head.appendChild(gt);
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-ZN5D87BQXP');
+    }, 800);
+  });
+</script>
+</body>
+</html>

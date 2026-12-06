@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Free JEE Main Mock Tests — Subject-wise & Full Tests | OlympiadQuiz</title>
+    <meta name="description" content="Practice free JEE Main CBT mock tests online. Choose a subject-wise MCQ test (Physics, Chemistry, Mathematics) or attempt a full 75-question JEE Main mock test in the NTA exam pattern.">
+    <link rel="canonical" href="https://olympiadquiz.org/jee-main-tests.html">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" href="/favicon.png">
+    <link rel="apple-touch-icon" href="/favicon.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800&display=optional" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+
+    <style>
+        :root {
+            --bg: #f8fafc; --surface: #ffffff; --text: #111827; --muted: #475569; --border: #e2e8f0;
+            --brand: #2563eb;
+            --accent: #1d4ed8; --danger: #ef4444; --success: #10b981;
+            --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+            --shadow-md: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+            --shadow-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.08);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        body {
+            background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column;
+            background-image: radial-gradient(circle at 0% 0%, rgba(59, 130, 246, 0.05) 0%, transparent 50%), radial-gradient(circle at 100% 100%, rgba(59, 130, 246, 0.05) 0%, transparent 50%);
+            background-attachment: fixed;
+        }
+        .container { flex: 1; max-width: 1200px; margin: 40px auto; padding: 0 20px; width: 100%; }
+        .header { text-align: center; margin-bottom: 40px; }
+        .header h1 { font-size: 2.6rem; color: var(--text); font-weight: 800; margin-bottom: 10px; letter-spacing: -0.02em; }
+        .header h1 span { color: var(--brand); }
+        .header p { color: var(--muted); font-size: 1.1rem; max-width: 700px; margin: 0 auto; }
+
+        .section-title { display: flex; align-items: center; gap: 10px; margin: 46px 0 20px; }
+        .section-title h2 { font-size: 1.5rem; font-weight: 800; color: var(--text); }
+        .section-title .tag { font-size: 0.75rem; font-weight: 700; color: var(--brand); background: #eff6ff; padding: 4px 10px; border-radius: 999px; }
+
+        .test-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 22px; }
+        .test-card { background: var(--surface); padding: 26px; border-radius: 18px; border: 1px solid var(--border); box-shadow: var(--shadow-md); transition: 0.25s; border-top: 4px solid var(--brand); display: flex; flex-direction: column; }
+        .test-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
+        .test-card h3 { font-size: 1.2rem; color: var(--text); margin-bottom: 12px; font-weight: 800; line-height: 1.3; }
+        .test-card .meta { font-size: 0.92rem; color: var(--muted); margin-bottom: 20px; line-height: 1.8; flex-grow: 1; }
+
+        .start-btn { display: inline-block; background: var(--brand); color: white; padding: 11px 18px; border-radius: 10px; text-decoration: none; font-weight: 700; width: 100%; text-align: center; transition: 0.2s; text-transform: uppercase; letter-spacing: 0.5px; border: none; cursor: pointer; font-family: 'Poppins', sans-serif; font-size: 0.9rem; }
+        .start-btn:hover { transform: translateY(-2px); filter: brightness(1.1); box-shadow: 0 5px 15px rgba(59, 130, 246, 0.3); }
+
+        .empty-note { grid-column: 1/-1; text-align: center; color: var(--muted); padding: 30px; border: 2px dashed var(--border); border-radius: 16px; background: var(--surface); font-weight: 600; }
+
+        @media (max-width: 768px) {
+            .header h1 { font-size: 2rem; }
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar">
+    <div class="navbar-inner">
+        <a href="dashboard.html" class="navbar-logo">
+            <img src="favicon.png" alt="OlympiadQuiz Logo" width="32" height="32" style="height: 32px; width: auto;" onerror="this.style.display='none'" decoding="async" loading="lazy">
+            <span class="logo-text">OlympiadQuiz</span>
+        </a>
+        <div class="navbar-links">
+            <a href="dashboard.html" class="nav-link">Dashboard</a>
+            <div class="nav-dropdown">
+                <a href="#" class="nav-link">Students Zone <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-top: 2px;"><path d="m6 9 6 6 6-6"/></svg></a>
+                <div class="nav-dropdown-content">
+                    <a href="mock.html">Mock Tests</a>
+                    <a href="chapterwise.html">Chapterwise</a>
+                    <a href="hots.html">HOTS Challenge</a>
+                    <a href="study.html">Study Material</a>
+                    <a href="blog.html">Success Guides</a>
+                </div>
+            </div>
+            <a href="live.html" class="nav-link">Live Arena</a>
+            <div class="nav-dropdown">
+                <a href="#" class="nav-link active">Senior Exams <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-top: 2px;"><path d="m6 9 6 6 6-6"/></svg></a>
+                <div class="nav-dropdown-content">
+                    <a href="jee_main.html" style="color: #2563eb; background: #eff6ff;">JEE Main</a>
+                    <a href="jee-list.html">JEE Advanced</a>
+                    <a href="neet.html">NEET</a>
+                    <a href="jee-main-pyq.html">JEE PYQs</a>
+                </div>
+            </div>
+            <a href="leaderboard.html" class="nav-link">Leaderboard</a>
+        </div>
+        <div class="navbar-actions">
+            <button class="navbar-toggle" id="mobile-menu-toggle" aria-label="Toggle Menu">
+                <span></span><span></span><span></span>
+            </button>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="header">
+        <div class="breadcrumb" style="display:flex; gap:8px; justify-content: center; color: var(--muted); font-weight: 500; font-size: 0.9rem; margin-bottom: 20px;">
+            <a href="/" style="color: var(--brand); text-decoration: none;">🏠 Home</a> <span>/</span> <a href="jee_main.html" style="color: var(--brand); text-decoration: none;">JEE Main</a> <span>/</span> <span>Mock Tests</span>
+        </div>
+        <h1>JEE Main <span>Mock Test Series</span></h1>
+        <p>Pick a subject-wise MCQ test to sharpen one subject at a time, or attempt a full-length JEE Main mock test in the exact NTA CBT pattern. No login required.</p>
+    </div>
+
+    <div class="section-title"><h2>📘 Subject-wise MCQ Tests</h2><span class="tag">Practice one subject at a time</span></div>
+    <div class="test-grid" id="subjectGrid">
+        <div class="empty-note">Loading subject-wise tests…</div>
+    </div>
+
+    <div class="section-title"><h2>📝 Full JEE Main Mock Tests</h2><span class="tag">Full 3-hour, 75-question CBT</span></div>
+    <div class="test-grid" id="fullGrid">
+        <div class="empty-note">Loading full mock tests…</div>
+    </div>
+</div>
+
+<footer style="text-align:center;padding:30px;background:var(--surface);border-top:1px solid var(--border);color:var(--muted);margin-top:auto;">
+    <p style="margin-top:15px;font-size:14px;">© 2026 OlympiadQuiz. All rights reserved.</p>
+</footer>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, collection, query, orderBy, getDocs } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyB49W61ggHHJcAJ5WyYTmX13I8NofsggSY",
+    authDomain: "olympiad-portal-d2a5e.firebaseapp.com",
+    projectId: "olympiad-portal-d2a5e",
+    storageBucket: "olympiad-portal-d2a5e.firebasestorage.app",
+    messagingSenderId: "341855557503",
+    appId: "1:341855557503:web:5cb0c3a9ee424a6db0ec4a"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+const SUBJECT_COLOR = { Physics: '#2563eb', Chemistry: '#059669', Mathematics: '#dc2626' };
+
+function cardHtml({ title, metaLines, href, color }) {
+    return `<div class="test-card" style="border-top-color:${color};">
+        <h3>${title}</h3>
+        <div class="meta">${metaLines.map(l => `<p>${l}</p>`).join('')}</div>
+        <a class="start-btn" style="background-color:${color};" href="${href}">Start Test</a>
+    </div>`;
+}
+
+// The original standalone JEE Main 2027 Paper 1 CBT mock test - a real
+// static file on the site, not a Firestore-driven entry.
+const STATIC_FULL_TESTS = [
+    {
+        title: 'JEE Main 2027 — Paper 1 (Full Syllabus)',
+        metaLines: ['📚 <strong>Subject:</strong> Physics, Chemistry, Mathematics', '⏱️ <strong>Duration:</strong> 180 mins', '❓ <strong>Questions:</strong> 75'],
+        href: 'jee-main-2027.html',
+        color: '#7c3aed'
+    }
+];
+
+async function loadTests() {
+    const subjectGrid = document.getElementById('subjectGrid');
+    const fullGrid = document.getElementById('fullGrid');
+
+    let subjectHtml = '';
+    let fullHtml = STATIC_FULL_TESTS.map(cardHtml).join('');
+
+    try {
+        const snap = await getDocs(query(collection(db, 'jee_html_tests'), orderBy('createdAt', 'desc')));
+        snap.forEach(docSnap => {
+            const data = docSnap.data();
+            const isSubjectWise = data.category === 'subject';
+            const color = isSubjectWise ? (SUBJECT_COLOR[data.subject] || '#2563eb') : '#7c3aed';
+            const metaLines = [];
+            if (isSubjectWise && data.subject) metaLines.push(`📚 <strong>Subject:</strong> ${data.subject}`);
+            if (data.duration) metaLines.push(`⏱️ <strong>Duration:</strong> ${data.duration}`);
+            if (data.questionCount) metaLines.push(`❓ <strong>Questions:</strong> ${data.questionCount}`);
+
+            const html = cardHtml({
+                title: data.title || 'Untitled Test',
+                metaLines,
+                href: `jee-test-view.html?id=${docSnap.id}`,
+                color
+            });
+
+            if (isSubjectWise) subjectHtml += html; else fullHtml += html;
+        });
+    } catch (e) {
+        console.error('Failed to load jee_html_tests', e);
+    }
+
+    subjectGrid.innerHTML = subjectHtml || "<div class='empty-note'>No subject-wise tests are available yet. Check back soon!</div>";
+    fullGrid.innerHTML = fullHtml || "<div class='empty-note'>No full mock tests are available yet. Check back soon!</div>";
+}
+
+loadTests();
+</script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const menuToggle = document.getElementById('mobile-menu-toggle');
+    const navLinks = document.querySelector('.navbar-links');
+    if (menuToggle && navLinks) {
+        menuToggle.addEventListener('click', () => {
+            navLinks.classList.toggle('active');
+            menuToggle.classList.toggle('active');
+            document.body.classList.toggle('nav-open');
+        });
+    }
+    document.querySelectorAll('.nav-dropdown .nav-link').forEach(button => {
+        button.addEventListener('click', function(e) {
+            if (window.innerWidth <= 900) {
+                e.preventDefault();
+                const dropdown = this.closest('.nav-dropdown');
+                document.querySelectorAll('.nav-dropdown.open').forEach(openDropdown => {
+                    if (openDropdown !== dropdown) { openDropdown.classList.remove('open'); }
+                });
+                dropdown.classList.toggle('open');
+            }
+        });
+    });
+});
+</script>
+
+<!-- Deferred Analytics to eliminate Total Blocking Time -->
+<script>
+  window.addEventListener('load', function() {
+    setTimeout(function() {
+      var gt = document.createElement('script');
+      gt.async = true;
+      gt.src = 'https://www.googletagmanager.com/gtag/js?id=G-ZN5D87BQXP';
+      document.head.appendChild(gt);
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-ZN5D87BQXP');
+    }, 800);
+  });
+</script>
+</body>
+</html>

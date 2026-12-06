@@ -274,6 +274,18 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // ========================
+    // 22. JEE Main Standalone HTML Mock Tests (self-contained CBT quiz
+    // pages uploaded by admin as a single HTML file, e.g. the
+    // jee-main-2027.html format with its own embedded question engine) -
+    // distinct from exam_tests/jeeMockTests, which use a structured
+    // question-array model read by a shared quiz player instead.
+    // ========================
+    match /jee_html_tests/{document=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
   }
 }
 
