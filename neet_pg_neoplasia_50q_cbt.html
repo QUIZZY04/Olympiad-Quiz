@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NEET PG Pathology — Neoplasia (50Q CBT)</title>
+<style>
+  :root {
+    --navy: #1e3a5f;
+    --blue: #2563eb;
+    --bar: #334155;
+    --side: #edf4fb;
+    --border: #cbd5e1;
+    --green: #16a34a;
+    --green-bg: #dcfce7;
+    --red: #dc2626;
+    --red-bg: #fee2e2;
+    --purple: #6d28d9;
+    --amber: #f59e0b;
+    --ink: #0f172a;
+    --muted: #475569;
+  }
+  * { box-sizing: border-box; }
+  html, body { max-width: 100%; overflow-x: clip; }
+  body { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 14px; color: var(--ink); background: #ffffff; }
+  button { font-family: inherit; }
+  .hidden { display: none !important; }
+
+  /* Top NBE / TCS iON Workstation Header */
+  .top-bar { background: var(--navy); color: #fff; padding: 8px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .top-bar b { font-size: 14px; letter-spacing: 0.2px; }
+  .sub-bar { background: var(--bar); color: #fff; padding: 6px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+  .sub-btn { background: #475569; color: #fff; border: 1px solid #64748b; padding: 4px 10px; border-radius: 3px; cursor: pointer; font-size: 12px; font-weight: 700; }
+  .sub-btn:hover { background: #64748b; }
+  .ws-strip { background: #0f172a; color: #e2e8f0; padding: 5px 14px; font-size: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid #334155; }
+
+  /* Main Two-Column CBT Layout */
+  .exam { display: none; height: calc(100vh - 102px); height: calc(100dvh - 102px); min-height: 520px; }
+  .exam.active { display: grid; grid-template-columns: 1fr 300px; }
+  .exam.hide-side { grid-template-columns: 1fr; }
+  .exam.hide-side .side { display: none; }
+  .main-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--border); }
+
+  .sec-strip { background: #f1f5f9; border-bottom: 1px solid var(--border); padding: 7px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .sec-tab { background: var(--blue); color: #fff; border: 1px solid var(--blue); padding: 6px 12px; font-weight: 700; font-size: 13px; border-radius: 3px; }
+  .timer-pill { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 13px; }
+  .timer-pill span { background: #0f172a; color: #fde68a; padding: 3px 8px; border-radius: 3px; margin-left: 5px; }
+
+  .q-head { padding: 8px 14px; border-bottom: 1px solid #dbe4ee; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; background: #f8fafc; }
+  .marks-info { font-size: 12px; color: var(--muted); }
+  .pos { color: #15803d; font-weight: 700; }
+  .neg { color: #b91c1c; font-weight: 700; }
+
+  .q-scroll { flex: 1 1 auto; min-height: 220px; overflow-y: auto; padding: 16px; }
+  .q-stem { font-size: 15px; line-height: 1.62; margin-bottom: 14px; color: #0f172a; overflow-wrap: anywhere; }
+  .diagram-wrap { margin: 10px 0 14px; }
+
+  /* Clickable MCQ Options with Instant Feedback */
+  .opt-row { display: flex; align-items: flex-start; gap: 10px; padding: 11px 13px; margin-bottom: 9px; border: 1.5px solid #cbd5e1; border-radius: 6px; cursor: pointer; background: #fff; transition: border-color 0.15s, background 0.15s; overflow-wrap: anywhere; }
+  .opt-row:hover { background: #f0f7ff; border-color: var(--blue); }
+  .opt-row.opt-right { background: var(--green-bg); border-color: var(--green); font-weight: 700; }
+  .opt-row.opt-wrong { background: var(--red-bg); border-color: var(--red); font-weight: 700; }
+  .opt-tag { font-weight: 700; min-width: 26px; }
+
+  /* Instant Explanation Box */
+  .fb-box { margin-top: 14px; border-radius: 6px; padding: 12px 14px; border: 1px solid var(--border); line-height: 1.55; font-size: 13.5px; }
+  .fb-box.fb-right { background: #f0fdf4; border-color: #86efac; border-left: 5px solid var(--green); }
+  .fb-box.fb-wrong { background: #fef2f2; border-color: #fca5a5; border-left: 5px solid var(--red); }
+  .fb-title { font-weight: 700; margin-bottom: 5px; font-size: 14px; }
+  .fb-right .fb-title { color: #166534; }
+  .fb-wrong .fb-title { color: #991b1b; }
+
+  /* Action Footer */
+  .cbt-foot { flex-shrink: 0; border-top: 1px solid var(--border); background: #f8fafc; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .foot-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .foot-nav { display: flex; gap: 6px; }
+  .btn { border: 1px solid #94a3b8; background: #fff; color: #0f172a; padding: 8px 12px; font-weight: 700; font-size: 12px; border-radius: 4px; cursor: pointer; text-transform: uppercase; }
+  .btn:hover { background: #f1f5f9; }
+  .btn-green { background: var(--green); border-color: #15803d; color: #fff; }
+  .btn-green:hover { background: #15803d; }
+  .btn-blue { background: var(--blue); border-color: #1d4ed8; color: #fff; }
+  .btn-blue:hover { background: #1d4ed8; }
+  .btn-amber { background: var(--amber); border-color: #d97706; color: #111827; }
+  .btn-amber:hover { background: #d97706; color: #fff; }
+
+  /* Right TCS iON Sidebar & 5-State Palette */
+  .side { background: var(--side); display: flex; flex-direction: column; min-height: 0; }
+  .cand { background: #fff; padding: 10px 12px; border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: center; }
+  .avatar { width: 40px; height: 40px; border-radius: 6px; background: var(--navy); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .legend { padding: 10px 12px; background: #fff; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: 1fr 1fr; gap: 7px 6px; font-size: 11px; }
+  .leg-item { display: flex; align-items: center; gap: 6px; }
+  .leg-span { grid-column: 1 / -1; }
+  .shape { width: 26px; height: 24px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11px; flex-shrink: 0; }
+
+  .s-nv { background: #f1f5f9; color: #0f172a; border: 1px solid #94a3b8; border-radius: 3px; }
+  .s-na { background: var(--red); color: #fff; clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%); }
+  .s-an { background: var(--green); color: #fff; clip-path: polygon(50% 0, 100% 28%, 100% 100%, 0 100%, 0 28%); }
+  .s-mr { background: var(--purple); color: #fff; border-radius: 999px; }
+  .s-am { background: var(--purple); color: #fff; border-radius: 999px; position: relative; }
+  .s-am::after { content: ""; position: absolute; right: 1px; bottom: 1px; width: 8px; height: 8px; border-radius: 999px; background: #22c55e; border: 1px solid #fff; }
+  .pal-title { background: var(--blue); color: #fff; padding: 7px 12px; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .side-close { display: none; background: rgba(255, 255, 255, 0.18); color: #fff; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 4px; padding: 4px 9px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .side-backdrop { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.52); z-index: 45; }
+  .side-backdrop.drawer-open { display: block; }
+  .pal-wrap { flex: 1; overflow-y: auto; padding: 10px 12px; }
+  .pal-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; justify-items: center; }
+  .qbtn { width: 42px; height: 34px; border: none; cursor: pointer; font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center; position: relative; }
+  .qbtn.cur { outline: 2.5px solid #0f172a; outline-offset: 1px; }
+  .side-foot { padding: 10px 12px; border-top: 1px solid var(--border); background: #dce8f5; }
+  .btn-submit { width: 100%; background: var(--blue); color: #fff; border: none; padding: 10px; font-weight: 700; font-size: 13px; border-radius: 4px; cursor: pointer; }
+  .btn-submit:hover { background: #1d4ed8; }
+
+  /* Post-Test Analysis */
+  .analysis { display: none; max-width: 1100px; margin: 16px auto 40px; padding: 0 14px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+  .stat { background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 20px; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 16px; font-size: 13px; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+  th { background: var(--navy); color: #fff; }
+  .filters { display: flex; gap: 7px; flex-wrap: wrap; margin: 10px 0 14px; }
+  .rev-card { border: 1px solid var(--border); border-left: 5px solid #64748b; padding: 12px 14px; margin-bottom: 10px; border-radius: 6px; background: #fff; break-inside: avoid; }
+  .rev-card.right { border-left-color: var(--green); }
+  .rev-card.wrong { border-left-color: var(--red); }
+  .expl { background: #f8fafc; padding: 8px 10px; margin-top: 8px; border-radius: 4px; line-height: 1.5; }
+
+  /* Modals */
+  .modal { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); display: none; align-items: center; justify-content: center; padding: 14px; z-index: 60; }
+  .modal.open { display: flex; }
+  .mbox { background: #fff; max-width: 780px; width: 100%; max-height: 85vh; overflow: auto; border-radius: 6px; padding: 16px; }
+  .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+  /* Tablet Layout (769px - 1024px) */
+  @media (max-width: 1024px) {
+    .exam.active { grid-template-columns: 1fr 264px; }
+    .exam.active.hide-side { grid-template-columns: 1fr; }
+    .pal-grid { gap: 6px; }
+    .qbtn { width: 40px; height: 34px; }
+    .q-scroll { padding: 14px; }
+    .q-stem { font-size: 15px; }
+    .opt-row { padding: 12px 13px; min-height: 46px; }
+    .btn { min-height: 40px; padding: 9px 12px; }
+  }
+
+  /* Mobile Layout (<= 768px) */
+  @media (max-width: 768px) {
+    body { font-size: 15px; }
+    .top-bar { padding: 8px 12px; }
+    .top-bar b { font-size: 13.5px; line-height: 1.3; }
+    .top-bar span { display: none; }
+    .sub-bar { padding: 6px 12px; }
+    .sub-bar > span { display: none; }
+    .sub-bar > div { width: 100%; display: flex; justify-content: space-between; gap: 8px; }
+    .sub-btn { flex: 1; min-height: 38px; font-size: 12.5px; padding: 7px 10px; }
+    .ws-strip { padding: 6px 12px; font-size: 12px; }
+    .ws-hint { display: none; }
+
+    .exam { height: auto; min-height: calc(100dvh - 114px); }
+    .exam.active { grid-template-columns: 1fr; }
+    .main-pane { border-right: none; min-height: calc(100dvh - 114px); }
+
+    .sec-strip { padding: 8px 12px; }
+    .sec-tab { font-size: 12.5px; padding: 6px 10px; }
+    .q-head { padding: 8px 12px; }
+    .q-scroll { padding: 14px 12px 18px; overflow-y: visible; }
+    .q-stem { font-size: 15.5px; line-height: 1.6; }
+    .opt-row { padding: 13px 12px; min-height: 48px; font-size: 14.5px; }
+    .fb-box { font-size: 14px; padding: 12px; }
+
+    /* Sticky touch-friendly bottom action bar */
+    .cbt-foot { position: sticky; bottom: 0; z-index: 20; padding: 10px 12px; box-shadow: 0 -2px 8px rgba(15, 23, 42, 0.08); flex-direction: column; align-items: stretch; gap: 8px; }
+    .foot-actions, .foot-nav { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .cbt-foot #saveNextBtn { grid-column: 1 / -1; }
+    .btn { min-height: 44px; font-size: 12.5px; padding: 10px; text-align: center; }
+
+    /* Slide-over Question Palette Drawer */
+    .side { position: fixed; top: 0; right: 0; bottom: 0; width: min(86vw, 320px); z-index: 50; transform: translateX(100%); transition: transform 0.22s ease; box-shadow: -4px 0 18px rgba(15, 23, 42, 0.25); }
+    .side.drawer-open { transform: translateX(0); display: flex !important; }
+    .side-close { display: inline-block; }
+    .qbtn { width: 44px; height: 38px; font-size: 13px; }
+    .btn-submit { min-height: 44px; font-size: 14px; }
+
+    .analysis { padding: 0 10px; margin-top: 12px; }
+    .cards { grid-template-columns: repeat(2, 1fr); }
+    .filters .btn { flex: 1 1 45%; }
+    .mbox { padding: 14px; max-height: 88dvh; }
+  }
+
+  @media (max-width: 420px) {
+    .pal-grid { gap: 6px; }
+    .qbtn { width: 40px; height: 36px; }
+    .cards { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stat b { font-size: 18px; }
+  }
+  @media print {
+    .top-bar, .sub-bar, .ws-strip, .exam, .no-print, .modal, .side-backdrop { display: none !important; }
+    .analysis { display: block !important; max-width: 100%; margin: 0; padding: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <b>NEET PG — Pathology: Neoplasia (50 Questions | 200 Marks)</b>
+  <span>NBE Computer Based Test Mode</span>
+</div>
+<div class="sub-bar">
+  <span>Instant Answer Verification &amp; High-Yield Robbins Rationale (+4 / −1)</span>
+  <div style="display:flex;gap:6px;">
+    <button type="button" class="sub-btn" id="qpBtn">Question Paper</button>
+    <button type="button" class="sub-btn" id="toggleSideBtn">Toggle Palette</button>
+  </div>
+</div>
+<div class="ws-strip" id="wsStrip">
+  <span>Station: <b>MED-01</b> &middot; <span id="qTimeSpent">Q Time: 00:00</span> &middot; <span id="liveScore">Score: 0</span></span>
+  <span class="ws-hint">Click any option for immediate right/wrong check &amp; explanation</span>
+</div>
+
+<div class="side-backdrop" id="sideBackdrop"></div>
+
+<main class="exam active" id="examView">
+  <div class="main-pane">
+    <div class="sec-strip">
+      <div class="sec-tab">Pathology &middot; Neoplasia (50)</div>
+      <div class="timer-pill">Time Left:<span id="timer">01:00:00</span></div>
+    </div>
+
+    <div class="q-head">
+      <b id="qLabel">Question No. 1 of 50</b>
+      <span class="marks-info" id="qMeta">Neoplasia &middot; <span class="pos">+4</span> / <span class="neg">−1</span></span>
+    </div>
+
+    <div class="q-scroll">
+      <div class="q-stem" id="qStem"></div>
+      <div class="diagram-wrap" id="qDiagram"></div>
+      <div id="qOptions"></div>
+      <div id="qFeedback"></div>
+    </div>
+
+    <div class="cbt-foot">
+      <div class="foot-actions">
+        <button type="button" class="btn btn-green" id="saveNextBtn">Save &amp; Next</button>
+        <button type="button" class="btn" id="clearBtn">Clear Response</button>
+        <button type="button" class="btn btn-amber" id="markNextBtn">Mark for Review &amp; Next</button>
+      </div>
+      <div class="foot-nav">
+        <button type="button" class="btn" id="backBtn">&lt;&lt; Back</button>
+        <button type="button" class="btn" id="nextBtn">Next &gt;&gt;</button>
+      </div>
+    </div>
+  </div>
+
+  <aside class="side" id="sidePane">
+    <div class="cand">
+      <div class="avatar">PG</div>
+      <div>
+        <div style="font-weight:700;">NEET PG Candidate</div>
+        <div style="font-size:12px;color:#475569;">Pathology &middot; Neoplasia</div>
+      </div>
+    </div>
+
+    <div class="legend">
+      <div class="leg-item"><span class="shape s-nv" id="cntNv">0</span><span>Not Visited</span></div>
+      <div class="leg-item"><span class="shape s-na" id="cntNa">0</span><span>Not Answered</span></div>
+      <div class="leg-item"><span class="shape s-an" id="cntAn">0</span><span>Answered</span></div>
+      <div class="leg-item"><span class="shape s-mr" id="cntMr">0</span><span>Marked</span></div>
+      <div class="leg-item leg-span"><span class="shape s-am" id="cntAm">0</span><span>Answered &amp; Marked (evaluated)</span></div>
+    </div>
+
+    <div class="pal-title">
+      <span>Neoplasia Palette (1–50)</span>
+      <button type="button" class="side-close" id="closeSideBtn">Close &times;</button>
+    </div>
+    <div class="pal-wrap">
+      <div class="pal-grid" id="palGrid"></div>
+    </div>
+    <div class="side-foot">
+      <button type="button" class="btn-submit" id="openSubmitBtn">SUBMIT TEST</button>
+    </div>
+  </aside>
+</main>
+
+<section class="analysis" id="analysisView">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <h2 style="margin:0;">NEET PG Neoplasia — Score Card &amp; Detailed Explanations</h2>
+    <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button type="button" class="btn btn-blue" id="pdfBtn">Download Full Analysis (PDF)</button>
+      <button type="button" class="btn" id="restartBtn">Restart Test</button>
+    </div>
+  </div>
+  <div class="cards" id="summaryCards"></div>
+  <div class="filters no-print">
+    <button type="button" class="btn btn-blue" data-filter="all">All 50</button>
+    <button type="button" class="btn" data-filter="right">Right Only</button>
+    <button type="button" class="btn" data-filter="wrong">Wrong Only</button>
+    <button type="button" class="btn" data-filter="skip">Unattempted</button>
+  </div>
+  <div id="reviewList"></div>
+</section>
+
+<div class="modal" id="qpModal">
+  <div class="mbox">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <b>Full Question Paper (50 Questions)</b>
+      <button type="button" class="btn" id="closeQpBtn">Close</button>
+    </div>
+    <div id="qpBody"></div>
+  </div>
+</div>
+
+<div class="modal" id="subModal">
+  <div class="mbox">
+    <h3 style="margin-top:0;">Confirm Test Submission</h3>
+    <div id="subSummary"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
+      <button type="button" class="btn" id="cancelSubBtn">Return to Test</button>
+      <button type="button" class="btn btn-green" id="confirmSubBtn">Submit &amp; View Analysis</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Inline SVG pathology & molecular oncology diagrams
+var DIAGRAMS = {
+  warburg: "<svg viewBox='0 0 420 170' width='420' height='170' xmlns='http://www.w3.org/2000/svg' style='max-width:100%;height:auto;background:#fff;border:1px solid #cbd5e1;border-radius:6px;display:block;'><rect x='18' y='64' width='90' height='36' rx='6' fill='#dbeafe' stroke='#1d4ed8' stroke-width='2'/><text x='63' y='86' font-size='12' font-family='Arial' text-anchor='middle' font-weight='bold'>Glucose</text><line x1='108' y1='82' x2='155' y2='82' stroke='#0f172a' stroke-width='2'/><polygon points='155,77 165,82 155,87' fill='#0f172a'/><rect x='165' y='64' width='96' height='36' rx='6' fill='#fef3c7' stroke='#b45309' stroke-width='2'/><text x='213' y='86' font-size='12' font-family='Arial' text-anchor='middle' font-weight='bold'>Pyruvate</text><line x1='261' y1='74' x2='306' y2='44' stroke='#dc2626' stroke-width='2.5'/><rect x='306' y='24' width='98' height='36' rx='6' fill='#fee2e2' stroke='#dc2626' stroke-width='2'/><text x='355' y='46' font-size='12' font-family='Arial' text-anchor='middle' font-weight='bold' fill='#991b1b'>Lactate (High)</text><line x1='261' y1='90' x2='306' y2='122' stroke='#64748b' stroke-width='2' stroke-dasharray='4,3'/><rect x='306' y='108' width='98' height='36' rx='6' fill='#f1f5f9' stroke='#64748b' stroke-width='1.5'/><text x='355' y='130' font-size='11' font-family='Arial' text-anchor='middle' fill='#475569'>TCA / OxPhos</text><line x1='213' y1='64' x2='213' y2='28' stroke='#15803d' stroke-width='2'/><text x='213' y='20' font-size='11' font-family='Arial' text-anchor='middle' fill='#15803d' font-weight='bold'>Nucleotides, Lipids, Amino Acids</text><text x='210' y='160' font-size='11' font-family='Arial' text-anchor='middle' fill='#475569'>Abundant O2 present (Aerobic Glycolysis)</text></svg>",
+  knudson: "<svg viewBox='0 0 420 180' width='420' height='180' xmlns='http://www.w3.org/2000/svg' style='max-width:100%;height:auto;background:#fff;border:1px solid #cbd5e1;border-radius:6px;display:block;'><line x1='55' y1='145' x2='385' y2='145' stroke='#0f172a' stroke-width='2'/><line x1='55' y1='145' x2='55' y2='20' stroke='#0f172a' stroke-width='2'/><text x='220' y='168' font-size='11' font-family='Arial' text-anchor='middle'>Age at Diagnosis (months)</text><text x='18' y='88' font-size='11' font-family='Arial' text-anchor='middle' transform='rotate(-90 18 88)'>Log % Unaffected</text><path d='M 55 30 L 220 135' fill='none' stroke='#dc2626' stroke-width='3'/><text x='155' y='62' font-size='12' font-family='Arial' fill='#b91c1c' font-weight='bold'>Curve X (Bilateral, Early)</text><path d='M 55 30 Q 210 34, 360 135' fill='none' stroke='#2563eb' stroke-width='3'/><text x='275' y='74' font-size='12' font-family='Arial' fill='#1d4ed8' font-weight='bold'>Curve Y (Unilateral)</text></svg>",
+  emt: "<svg viewBox='0 0 420 170' width='420' height='170' xmlns='http://www.w3.org/2000/svg' style='max-width:100%;height:auto;background:#fff;border:1px solid #cbd5e1;border-radius:6px;display:block;'><rect x='22' y='40' width='42' height='58' rx='4' fill='#dbeafe' stroke='#1d4ed8' stroke-width='2'/><rect x='66' y='40' width='42' height='58' rx='4' fill='#dbeafe' stroke='#1d4ed8' stroke-width='2'/><rect x='110' y='40' width='42' height='58' rx='4' fill='#dbeafe' stroke='#1d4ed8' stroke-width='2'/><line x1='15' y1='106' x2='195' y2='106' stroke='#b45309' stroke-width='4'/><text x='88' y='126' font-size='11' font-family='Arial' text-anchor='middle' fill='#92400e'>Intact Basement Membrane</text><text x='88' y='28' font-size='11' font-family='Arial' text-anchor='middle' fill='#1e40af' font-weight='bold'>Polarized Epithelium</text><line x1='172' y1='70' x2='225' y2='70' stroke='#dc2626' stroke-width='2.5'/><polygon points='225,65 235,70 225,75' fill='#dc2626'/><text x='202' y='56' font-size='11' font-family='Arial' text-anchor='middle' fill='#b91c1c' font-weight='bold'>EMT</text><ellipse cx='285' cy='62' rx='26' ry='12' fill='#fee2e2' stroke='#dc2626' stroke-width='2'/><ellipse cx='352' cy='96' rx='28' ry='12' fill='#fee2e2' stroke='#dc2626' stroke-width='2'/><ellipse cx='298' cy='128' rx='24' ry='11' fill='#fee2e2' stroke='#dc2626' stroke-width='2'/><text x='325' y='28' font-size='11' font-family='Arial' text-anchor='middle' fill='#991b1b' font-weight='bold'>Motile Spindle Cells</text><text x='325' y='156' font-size='11' font-family='Arial' text-anchor='middle' fill='#475569'>SNAIL / SLUG / TWIST active</text></svg>",
+  reed: "<svg viewBox='0 0 420 175' width='420' height='175' xmlns='http://www.w3.org/2000/svg' style='max-width:100%;height:auto;background:#fdf2f8;border:1px solid #cbd5e1;border-radius:6px;display:block;'><circle cx='80' cy='50' r='12' fill='#7e22ce'/><circle cx='340' cy='48' r='11' fill='#7e22ce'/><circle cx='72' cy='130' r='12' fill='#7e22ce'/><circle cx='348' cy='128' r='12' fill='#7e22ce'/><circle cx='120' cy='140' r='10' fill='#9333ea'/><circle cx='300' cy='142' r='11' fill='#9333ea'/><ellipse cx='210' cy='88' rx='66' ry='52' fill='#fbcfe8' stroke='#be185d' stroke-width='2.5'/><ellipse cx='184' cy='88' rx='24' ry='28' fill='#e9d5ff' stroke='#6b21a8' stroke-width='2.5'/><ellipse cx='236' cy='88' rx='24' ry='28' fill='#e9d5ff' stroke='#6b21a8' stroke-width='2.5'/><circle cx='184' cy='88' r='10' fill='#be123c'/><circle cx='236' cy='88' r='10' fill='#be123c'/><text x='210' y='162' font-size='11' font-family='Arial' text-anchor='middle' fill='#831843' font-weight='bold'>Large Binucleate Cell (CD15+, CD30+) in Reactive Background</text></svg>",
+  psammoma: "<svg viewBox='0 0 420 175' width='420' height='175' xmlns='http://www.w3.org/2000/svg' style='max-width:100%;height:auto;background:#fff;border:1px solid #cbd5e1;border-radius:6px;display:block;'><circle cx='125' cy='86' r='44' fill='#e9d5ff' stroke='#6b21a8' stroke-width='2.5'/><circle cx='125' cy='86' r='32' fill='#d8b4fe' stroke='#6b21a8' stroke-width='2'/><circle cx='125' cy='86' r='20' fill='#c084fc' stroke='#6b21a8' stroke-width='2'/><circle cx='125' cy='86' r='9' fill='#7e22ce'/><text x='125' y='152' font-size='11' font-family='Arial' text-anchor='middle' font-weight='bold' fill='#581c87'>Concentric Calcified Body</text><ellipse cx='280' cy='70' rx='24' ry='18' fill='#ffffff' stroke='#4c1d95' stroke-width='2.5'/><line x1='262' y1='70' x2='298' y2='70' stroke='#4c1d95' stroke-width='1.5'/><ellipse cx='340' cy='96' rx='24' ry='18' fill='#ffffff' stroke='#4c1d95' stroke-width='2.5'/><circle cx='340' cy='96' r='6' fill='#fbcfe8' stroke='#be185d' stroke-width='1.5'/><text x='308' y='152' font-size='11' font-family='Arial' text-anchor='middle' font-weight='bold' fill='#4c1d95'>Optically Clear Grooved Nuclei</text></svg>",
+  auer: "<svg viewBox='0 0 420 175' width='420' height='175' xmlns='http://www.w3.org/2000/svg' style='max-width:100%;height:auto;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;display:block;'><circle cx='210' cy='84' r='58' fill='#dbeafe' stroke='#1d4ed8' stroke-width='2.5'/><ellipse cx='192' cy='82' rx='32' ry='36' fill='#a855f7' stroke='#581c87' stroke-width='2'/><circle cx='185' cy='72' r='7' fill='#e9d5ff'/><line x1='226' y1='64' x2='256' y2='82' stroke='#be123c' stroke-width='4' stroke-linecap='round'/><line x1='224' y1='96' x2='254' y2='78' stroke='#be123c' stroke-width='4' stroke-linecap='round'/><line x1='230' y1='108' x2='258' y2='96' stroke='#be123c' stroke-width='3.5' stroke-linecap='round'/><text x='210' y='160' font-size='11' font-family='Arial' text-anchor='middle' fill='#9f1239' font-weight='bold'>MPO-Positive Blast with Azurophilic Needle-Like Rods</text></svg>"
+};
+
+// 50 High-Yield NEET PG Neoplasia Questions with randomized answer indices (0-3)
+var Q = [
+  {topic:"Nomenclature",stem:"A 42-year-old man has a painless, well-circumscribed hepatic mass composed of disorganized mature blood vessels, bile ducts, and hepatocytes native to the liver. Which term best classifies this lesion?",svg:"",options:["Choristoma","Hamartoma","Teratoma","Adenocarcinoma"],answer:1,explanation:"A hamartoma is a disorganized mass of mature tissues indigenous to the site where it arises; a choristoma (heterotopia) is normal tissue in an ectopic location."},
+  {topic:"Nomenclature",stem:"During appendectomy, a 1 cm nodule of histologically normal pancreatic acini and islets is discovered in the gastric submucosa. What is the exact pathologic designation for this finding?",svg:"",options:["Choristoma","Hamartoma","Carcinoma in situ","Mesenchymal sarcoma"],answer:0,explanation:"A choristoma is a congenital rest of histologically normal tissue located in an abnormal anatomic site, such as ectopic pancreas in the stomach or Meckel diverticulum."},
+  {topic:"Nomenclature",stem:"Which of the following tumors is malignant despite carrying the '-oma' suffix?",svg:"",options:["Osteochondroma","Leiomyoma","Mesothelioma","Pleomorphic adenoma"],answer:2,explanation:"Mesothelioma, lymphoma, melanoma, seminoma, and hepatoma are classic malignant neoplasms whose names end in '-oma'."},
+  {topic:"Differentiation",stem:"A biopsy of a rapidly enlarging thigh mass shows marked nuclear pleomorphism, hyperchromasia, loss of polarity, and tripolar mitotic figures. Which cytologic feature most strongly indicates malignancy?",svg:"",options:["Presence of normal mitotic figures","Atypical multipolar mitotic figures","Uniform nuclear-to-cytoplasmic ratio","Dense fibrous capsule"],answer:1,explanation:"Normal mitoses can occur in rapidly dividing benign tissues (e.g., intestinal crypts), whereas bizarre multipolar (tripolar/quadripolar) spindles are a hallmark of anaplasia and malignancy."},
+  {topic:"Metastasis",stem:"Which single pathologic feature unequivocally distinguishes a malignant neoplasm from a benign neoplasm?",svg:"",options:["Rapid growth rate","Central coagulative necrosis","Distant metastasis","High mitotic index"],answer:2,explanation:"Metastasis—discontinuous tumor implants remote from the primary site—is the single most reliable criterion of malignancy; benign tumors never metastasize."},
+  {topic:"Locally Invasive Tumors",stem:"A 68-year-old farmer has a pearly, rolled-edge ulcer on the upper lip that has slowly eroded nasal cartilage over 5 years without nodal or distant spread. Which tumor fits this behavior?",svg:"",options:["Cutaneous melanoma","Basal cell carcinoma","Squamous cell carcinoma","Merkel cell carcinoma"],answer:1,explanation:"Basal cell carcinoma and CNS gliomas are classic malignant tumors that are locally invasive yet almost never metastasize."},
+  {topic:"Spread Routes",stem:"A 61-year-old man presents with painless hematuria and a left renal mass invading the renal vein and inferior vena cava up to the right atrium. Which route of spread is exemplified?",svg:"",options:["Transcoelomic seeding","Lymphatic permeation","Hematogenous venous invasion","Perineural invasion"],answer:2,explanation:"Renal cell carcinoma and hepatocellular carcinoma have a strong propensity for direct venous invasion (renal vein/IVC and portal/hepatic veins, respectively)."},
+  {topic:"Lymphatic Spread",stem:"A 55-year-old man with gastric adenocarcinoma develops a hard, nontender left supraclavicular lymph node. What is this eponymous sign called?",svg:"",options:["Sister Mary Joseph nodule","Virchow node (Troisier sign)","Irish node","Krukenberg tumor"],answer:1,explanation:"Left supraclavicular nodal metastasis via the thoracic duct from abdominal (especially gastric) carcinoma is Virchow node (Troisier sign)."},
+  {topic:"Seeding",stem:"A 58-year-old woman develops bilateral ovarian enlargement filled with mucin-containing signet-ring cells after gastric cancer resection. What is the classic mechanism of spread?",svg:"",options:["Hepatic arterial embolization","Fallopian mucosal continuity","Transcoelomic or retrograde lymphatic spread","Batson vertebral venous reflux"],answer:2,explanation:"Krukenberg tumors represent bilateral ovarian metastases of mucin-producing signet-ring carcinoma (most often gastric) via peritoneal seeding or retrograde lymphatics."},
+  {topic:"Epidemiology",stem:"Which cancer accounts for the highest number of cancer-related deaths worldwide across both sexes combined?",svg:"",options:["Prostate carcinoma","Breast carcinoma","Colorectal carcinoma","Lung carcinoma"],answer:3,explanation:"Lung cancer remains the leading cause of cancer mortality globally, driven predominantly by tobacco smoke exposure."},
+  {topic:"Warburg Effect",stem:"Review the metabolic schematic from a rapidly proliferating solid tumor. Why do cancer cells preferentially use this pathway even when oxygen is plentiful?",svg:"warburg",options:["Complete absence of functional mitochondria","To divert glycolytic intermediates for macromolecular biosynthesis","Inability of tumor cells to express GLUT transporters","Irreversible inhibition of hexokinase II"],answer:1,explanation:"Aerobic glycolysis (the Warburg effect) supplies carbon backbones for nucleotide, amino acid, and lipid synthesis needed by dividing cells."},
+  {topic:"Knudson Two-Hit",stem:"In the retinoblastoma incidence plot shown, Curve X demonstrates early-onset bilateral tumors compared with Curve Y. What genetic event explains Curve X?",svg:"knudson",options:["De novo somatic MYCN amplification","Maternal uniparental disomy","Inherited germline RB1 mutation","Isolated viral E7 expression"],answer:2,explanation:"In hereditary retinoblastoma (Curve X), one defective RB1 allele is inherited in every cell, so a single somatic second hit causes early, multifocal, bilateral tumors."},
+  {topic:"RB1 Checkpoint",stem:"Hyperphosphorylation of pRB by cyclin D–CDK4/6 drives G1-to-S cell-cycle progression primarily by releasing which transcription factor?",svg:"",options:["p53","SMAD4","APC","E2F"],answer:3,explanation:"Active hypophosphorylated pRB sequesters E2F; cyclin D–CDK4/6 phosphorylation releases E2F to activate S-phase genes such as cyclin E."},
+  {topic:"TP53 Guardian",stem:"Following ionizing radiation-induced DNA damage, activated p53 arrests the cell cycle in G1 primarily by inducing transcription of which CDK inhibitor?",svg:"",options:["p21 (CDKN1A)","p16 (INK4a)","MDM2","BCL-2"],answer:0,explanation:"p53 induces p21, which inhibits cyclin-CDK complexes, keeping pRB hypophosphorylated and halting G1-to-S transition so DNA repair can occur."},
+  {topic:"Li-Fraumeni Syndrome",stem:"A 27-year-old woman develops breast carcinoma; her brother died of childhood rhabdomyosarcoma and her father had adrenocortical carcinoma. Which germline gene is mutated?",svg:"",options:["APC","TP53","BRCA2","VHL"],answer:1,explanation:"Li-Fraumeni syndrome (autosomal dominant germline TP53 mutation) causes a 25-fold risk of diverse early-onset malignancies including sarcoma, breast, brain, and adrenocortical cancers."},
+  {topic:"RAS Signaling",stem:"Which molecular defect makes mutant KRAS constitutively active in pancreatic ductal adenocarcinoma?",svg:"",options:["Loss of intrinsic GTPase activity","Inability to bind GTP","Deletion of the plasma membrane anchor","Constitutive phosphorylation by pRB"],answer:0,explanation:"Point mutations in RAS codons 12, 13, or 61 impair GTPase-activating protein (GAP)-mediated GTP hydrolysis, locking RAS in its active GTP-bound state."},
+  {topic:"MYC Translocation",stem:"In Burkitt lymphoma, t(8;14) juxtaposes MYC on chromosome 8 next to the IGH enhancer on chromosome 14. What is the direct functional consequence?",svg:"",options:["Creation of a chimeric tyrosine kinase","Loss of a tumor suppressor protein","Overexpression of structurally normal MYC protein","Hypermethylation of the MYC promoter"],answer:2,explanation:"Unlike BCR-ABL1 (fusion protein), t(8;14) places an intact MYC coding sequence under strong IGH transcriptional control, driving massive overexpression."},
+  {topic:"BCL2 & Apoptosis",stem:"A 64-year-old man has waxing and waning lymphadenopathy with monotonous small cleaved follicular lymphocytes expressing BCL-2. Which translocation is characteristic?",svg:"",options:["t(11;14)","t(14;18)","t(8;14)","t(9;22)"],answer:1,explanation:"Follicular lymphoma carries t(14;18)(q32;q21), fusing BCL2 to the IGH locus and preventing apoptosis of germinal-center B cells."},
+  {topic:"BCR-ABL1",stem:"Imatinib induces hematologic remission in chronic myeloid leukemia by specifically inhibiting which enzymatic activity of the t(9;22) fusion product?",svg:"",options:["Serine/threonine kinase","Phosphatidylinositol 3-kinase","Non-receptor tyrosine kinase","Histone deacetylase"],answer:2,explanation:"The Philadelphia chromosome t(9;22) forms BCR-ABL1, a constitutively active cytoplasmic tyrosine kinase inhibited by ATP-competitive drugs like imatinib."},
+  {topic:"ERBB2 Amplification",stem:"Gene amplification of ERBB2 (HER2/neu) in invasive ductal breast carcinoma predicts clinical response to which targeted therapy?",svg:"",options:["Trastuzumab","Rituximab","Vemurafenib","Crizotinib"],answer:0,explanation:"HER2/neu (ERBB2) amplification occurs in ~15-20% of breast cancers and is targeted by the monoclonal antibody trastuzumab."},
+  {topic:"APC / Wnt Pathway",stem:"In familial adenomatous polyposis, biallelic loss of APC promotes colonic adenoma formation by preventing cytoplasmic degradation of which protein?",svg:"",options:["E-cadherin","p27","β-catenin","SMAD2"],answer:2,explanation:"APC is part of the destruction complex that phosphorylates β-catenin for ubiquitination; APC loss allows β-catenin to enter the nucleus and activate MYC and cyclin D1."},
+  {topic:"Mismatch Repair",stem:"A 41-year-old man develops right-sided colon cancer; his mother had endometrial cancer at age 45. Tumor testing shows high microsatellite instability (MSI-H). Which pathway is defective?",svg:"",options:["Nucleotide excision repair","Homologous recombination","Base excision repair","DNA mismatch repair (MLH1/MSH2)"],answer:3,explanation:"Lynch syndrome (HNPCC) results from germline mutations in DNA mismatch repair genes (MSH2, MLH1, MSH6, PMS2), producing MSI-H colorectal and endometrial cancers."},
+  {topic:"Invasion & EMT",stem:"In the epithelial-to-mesenchymal transition (EMT) schematic shown, which adhesion molecule is directly downregulated to allow carcinoma cells to detach?",svg:"emt",options:["Loss of E-cadherin","Gain of desmoplakin","Overexpression of claudin-1","Cross-linking of type IV collagen"],answer:0,explanation:"Transcription factors SNAIL, SLUG, and TWIST repress CDH1 (E-cadherin), dismantling adherens junctions and initiating invasion."},
+  {topic:"Basement Membrane",stem:"Before entering stromal blood vessels, invasive carcinoma cells breach the basement membrane primarily by secreting MMP-2 and MMP-9 to degrade which component?",svg:"",options:["Elastin microfibrils","Type IV collagen","Fibrinogen","Hydroxyapatite"],answer:1,explanation:"Matrix metalloproteinases MMP-2 and MMP-9 are type IV collagenases that cleave the structural scaffold of epithelial and vascular basement membranes."},
+  {topic:"Angiogenesis",stem:"Under hypoxic conditions inside a growing tumor, loss of VHL protein stabilizes which transcription factor to upregulate VEGF?",svg:"",options:["NF-κB","STAT3","HIF-1α","FOXP3"],answer:2,explanation:"Normally VHL targets hydroxylated HIF-1α for proteasomal degradation; hypoxia or VHL mutation stabilizes HIF-1α, driving VEGF-mediated angiogenesis."},
+  {topic:"Immune Evasion",stem:"Pembrolizumab and nivolumab restore cytotoxic T-cell killing of melanoma and lung cancer cells by blocking which inhibitory immune checkpoint?",svg:"",options:["CD28","PD-1","CD40L","MHC class I"],answer:1,explanation:"Tumor cells express PD-L1 to engage PD-1 on T cells and induce exhaustion; anti-PD-1 antibodies (pembrolizumab, nivolumab) release this brake."},
+  {topic:"Telomerase",stem:"How do more than 85% of human malignancies overcome replicative senescence (the Hayflick limit)?",svg:"",options:["Reactivation of telomerase (TERT)","Deletion of all centromeres","Permanent arrest in G0","Elimination of DNA polymerase delta"],answer:0,explanation:"Most cancers reactivate telomerase to maintain telomere length and avoid chromosomal crisis; a minority use Alternative Lengthening of Telomeres (ALT)."},
+  {topic:"Chemical Carcinogenesis",stem:"Which chemical carcinogen acts directly without requiring metabolic activation by hepatic cytochrome P450 enzymes?",svg:"",options:["Benzo[a]pyrene","Aflatoxin B1","Cyclophosphamide / alkylating agents","2-Naphthylamine"],answer:2,explanation:"Direct-acting carcinogens (alkylating agents like cyclophosphamide, busulfan, chlorambucil) require no metabolic conversion, unlike procarcinogens (PAHs, aflatoxin, aromatic amines)."},
+  {topic:"Aflatoxin B1",stem:"Chronic ingestion of grain contaminated with Aspergillus flavus strongly predisposes to hepatocellular carcinoma via a specific G-to-T transversion at codon 249 of which gene?",svg:"",options:["KRAS","TP53","RB1","BRAF"],answer:1,explanation:"Aflatoxin B1 epoxide forms DNA adducts that induce a signature codon 249 (AGG → AGT) mutation in TP53, synergizing with HBV infection."},
+  {topic:"UV Carcinogenesis",stem:"Children with xeroderma pigmentosum develop multiple skin cancers before age 10 due to inability to repair UV-induced pyrimidine dimers via which pathway?",svg:"",options:["Mismatch repair","Non-homologous end joining","Nucleotide excision repair","Base excision repair"],answer:2,explanation:"UVB light creates cyclobutane pyrimidine dimers normally removed by nucleotide excision repair (NER), which is defective in xeroderma pigmentosum."},
+  {topic:"HPV Oncogenesis",stem:"High-risk HPV-16 and HPV-18 promote cervical squamous cell carcinoma through viral E6 and E7 proteins, which respectively target which host tumor suppressors?",svg:"",options:["E6 targets pRB; E7 targets p53","E6 targets p53; E7 targets pRB","E6 targets APC; E7 targets BRCA1","E6 targets VHL; E7 targets NF1"],answer:1,explanation:"HPV E6 binds E6AP ubiquitin ligase to degrade p53, while E7 binds hypophosphorylated pRB to release E2F and drive cell-cycle entry."},
+  {topic:"EBV Malignancies",stem:"Which combination of malignancies is most classically associated with Epstein-Barr virus (EBV) infection?",svg:"",options:["Cervical cancer and anal carcinoma","Adult T-cell leukemia and Kaposi sarcoma","Nasopharyngeal carcinoma and endemic Burkitt lymphoma","Hepatocellular carcinoma and Merkel cell carcinoma"],answer:2,explanation:"EBV is linked to endemic Burkitt lymphoma, undifferentiated nasopharyngeal carcinoma, Hodgkin lymphoma, and post-transplant lymphoproliferative disorder."},
+  {topic:"H. pylori & Lymphoma",stem:"A 56-year-old man with chronic dyspepsia has a low-grade gastric MALT lymphoma confined to the mucosa. What is the first-line treatment that often induces complete regression?",svg:"",options:["Total gastrectomy","Triple/quadruple therapy for H. pylori eradication","External beam radiotherapy alone","High-dose methotrexate"],answer:1,explanation:"Early gastric MALT lymphoma depends on H. pylori-driven T-cell stimulation; eradicating H. pylori induces remission in most cases lacking t(11;18)."},
+  {topic:"Occupational Cancer",stem:"A worker from a PVC polymerization plant develops a rapidly fatal hepatic vascular malignancy. Which tumor and exposure match this history?",svg:"",options:["Hepatic angiosarcoma — vinyl chloride","Cholangiocarcinoma — benzene","Hepatoblastoma — cadmium","Hemangioma — nickel"],answer:0,explanation:"Vinyl chloride monomer (as well as arsenic and Thorotrast) is classically linked to hepatic angiosarcoma."},
+  {topic:"Asbestos",stem:"A retired shipyard pipefitter develops diffuse pleural thickening encasing the right lung with calretinin-positive, WT1-positive tumor cells. What is the diagnosis?",svg:"",options:["Small-cell lung carcinoma","Thymoma","Malignant mesothelioma","Bronchial carcinoid"],answer:2,explanation:"Amphibole asbestos exposure causes malignant mesothelioma, characterized by long microvilli on EM and calretinin/WT1 positivity."},
+  {topic:"Hodgkin Lymphoma",stem:"Review the lymph node schematic from a 26-year-old woman with painless cervical lymphadenopathy and night sweats. Which diagnosis matches the highlighted cell?",svg:"reed",options:["Mantle cell lymphoma","Chronic lymphocytic leukemia","Follicular hyperplasia","Classic Hodgkin lymphoma"],answer:3,explanation:"Binucleate 'owl-eye' Reed-Sternberg cells (CD15+, CD30+, weak PAX5, CD45−) in a reactive inflammatory background define classic Hodgkin lymphoma."},
+  {topic:"Papillary Thyroid",stem:"Review the thyroid nodule schematic from a 34-year-old woman with a history of childhood neck irradiation. Which neoplasm is depicted?",svg:"psammoma",options:["Medullary thyroid carcinoma","Papillary thyroid carcinoma","Anaplastic thyroid carcinoma","Follicular adenoma"],answer:1,explanation:"Optically clear ('Orphan Annie eye') nuclei, longitudinal nuclear grooves, intranuclear pseudoinclusions, and psammoma bodies are classic for papillary thyroid carcinoma."},
+  {topic:"AML / APL",stem:"Examine the bone marrow blast diagram from a patient presenting with gingival bleeding and disseminated intravascular coagulation (DIC). Which translocation is expected?",svg:"auer",options:["t(9;22) BCR-ABL1","t(8;14) MYC-IGH","t(15;17) PML-RARA","t(14;18) IGH-BCL2"],answer:2,explanation:"MPO-positive myeloid blasts packed with Auer rods ('faggot cells') presenting with DIC indicate acute promyelocytic leukemia (M3) with t(15;17) PML-RARA, treated with ATRA."},
+  {topic:"Paraneoplastic SIADH",stem:"A 62-year-old heavy smoker has a central hilar lung mass, serum sodium 118 mEq/L, euvolemia, and inappropriately concentrated urine (540 mOsm/kg). Which tumor is most likely?",svg:"",options:["Small-cell lung carcinoma","Squamous cell carcinoma","Adenocarcinoma","Malignant mesothelioma"],answer:0,explanation:"Small-cell lung carcinoma is the prototype tumor causing ectopic ADH secretion (SIADH) as well as ectopic ACTH (Cushing syndrome) and Lambert-Eaton myasthenic syndrome."},
+  {topic:"Paraneoplastic Hypercalcemia",stem:"A 64-year-old man with a cavitary central lung mass has serum calcium 13.8 mg/dL and suppressed intact PTH. Which mediator is most likely responsible?",svg:"",options:["Calcitonin","PTH-related peptide (PTHrP)","Erythropoietin","Aldosterone"],answer:1,explanation:"Squamous cell carcinoma of the lung (and renal/breast cancers) commonly secretes PTHrP, causing humoral hypercalcemia of malignancy with low native PTH."},
+  {topic:"Cancer Cachexia",stem:"Progressive loss of both skeletal muscle and adipose tissue in advanced cancer (cachexia) is driven primarily by which inflammatory cytokines?",svg:"",options:["IL-4 and IL-10","TNF-α, IL-6, and IFN-γ","Erythropoietin and thrombopoietin","Histamine and bradykinin"],answer:1,explanation:"Tumor- and macrophage-derived TNF-α, IL-6, and IFN-γ mobilize fat stores and trigger ubiquitin-proteasome skeletal muscle proteolysis."},
+  {topic:"Grading vs Staging",stem:"Which statement accurately contrasts tumor grading with tumor staging in clinical oncology?",svg:"",options:["Grading is always a stronger prognostic predictor than staging","Staging evaluates cytologic differentiation under light microscopy","Grading assesses histologic differentiation, whereas staging measures anatomic extent (TNM)","TNM staging applies exclusively to leukemias"],answer:2,explanation:"Grade reflects cellular differentiation and mitotic activity; Stage (TNM) measures primary tumor size/invasion, nodal spread, and distant metastasis—and usually has greater prognostic value."},
+  {topic:"Tumor Markers",stem:"A 29-year-old man has a painless testicular mass with markedly elevated serum α-fetoprotein (AFP) and Schiller-Duval bodies on histology. What is the diagnosis?",svg:"",options:["Pure seminoma","Yolk sac (endodermal sinus) tumor","Leydig cell tumor","Spermatocytic tumor"],answer:1,explanation:"Yolk sac tumor produces high AFP and shows characteristic perivascular Schiller-Duval bodies; pure seminoma does NOT elevate AFP."},
+  {topic:"Tumor Markers",stem:"Serum calcitonin is used both for diagnosis and postoperative recurrence monitoring of which thyroid malignancy?",svg:"",options:["Papillary thyroid carcinoma","Follicular thyroid carcinoma","Medullary thyroid carcinoma","Anaplastic thyroid carcinoma"],answer:2,explanation:"Medullary thyroid carcinoma arises from parafollicular C cells, secretes calcitonin, and frequently deposits calcitonin-derived amyloid in the stroma."},
+  {topic:"Immunohistochemistry",stem:"An undifferentiated metastatic tumor in a cervical lymph node stains strongly positive for cytokeratin and negative for vimentin, CD45, and S-100. What is its lineage?",svg:"",options:["Epithelial (carcinoma)","Mesenchymal (sarcoma)","Lymphoid (lymphoma)","Melanocytic (melanoma)"],answer:0,explanation:"Cytokeratin identifies epithelial tumors (carcinomas); vimentin marks sarcomas, CD45 (LCA) marks lymphomas, and S-100/HMB-45/Melan-A mark melanomas."},
+  {topic:"Immunohistochemistry",stem:"Which immunohistochemical marker is most specific for confirming skeletal muscle differentiation in a childhood embryonal rhabdomyosarcoma?",svg:"",options:["Synaptophysin","Myogenin (Myf-4)","Chromogranin A","CD20"],answer:1,explanation:"Nuclear transcription factors MyoD1 and myogenin, along with desmin, confirm skeletal muscle lineage in rhabdomyosarcoma."},
+  {topic:"Neuroblastoma",stem:"A 2-year-old child has an adrenal mass crossing the midline with elevated urinary VMA/HVA and Homer-Wright pseudorosettes. Amplification of which oncogene confers poor prognosis?",svg:"",options:["MYCN","BCL2","RET","KIT"],answer:0,explanation:"MYCN amplification on chromosome 2p is the strongest adverse prognostic marker in neuroblastoma."},
+  {topic:"GIST",stem:"A 59-year-old man has a submucosal gastric spindle-cell tumor positive for CD117 (c-KIT) and DOG1. From which normal cell does this neoplasm originate?",svg:"",options:["Parietal cell","Interstitial cell of Cajal","Enterochromaffin-like cell","Chief cell"],answer:1,explanation:"Gastrointestinal stromal tumors (GISTs) arise from interstitial cells of Cajal and harbor activating KIT or PDGFRA mutations responsive to imatinib."},
+  {topic:"MEN2A",stem:"A 32-year-old man presents with medullary thyroid carcinoma, bilateral pheochromocytoma, and parathyroid hyperplasia. A germline gain-of-function mutation in which proto-oncogene is responsible?",svg:"",options:["MEN1","RET","VHL","NF2"],answer:1,explanation:"MEN2A and MEN2B are caused by autosomal dominant gain-of-function mutations in the RET receptor tyrosine kinase proto-oncogene on chromosome 10q."},
+  {topic:"Ewing Sarcoma",stem:"A 14-year-old boy has a painful diaphyseal femoral lesion with 'onion-skin' periosteal reaction and small round blue cells staining CD99+. Which translocation is diagnostic?",svg:"",options:["t(X;18) SS18-SSX","t(11;22) EWSR1-FLI1","t(2;13) PAX3-FOXO1","t(12;16) FUS-DDIT3"],answer:1,explanation:"Ewing sarcoma carries t(11;22)(q24;q12) creating the EWSR1-FLI1 fusion transcription factor and displays strong membranous CD99 positivity."}
+];
+
+var LETTERS = ["A", "B", "C", "D"];
+var idx = 0;
+var secondsLeft = 60 * 60;
+var timerId = 0;
+var qTimerId = 0;
+var saved = [];
+var marked = [];
+var visited = [];
+var qSeconds = [];
+
+for (var initI = 0; initI < Q.length; initI++) {
+  saved.push(null);
+  marked.push(false);
+  visited.push(false);
+  qSeconds.push(0);
+}
+
+function $(id) {
+  return document.getElementById(id);
+}
+
+function isMobileView() {
+  return window.innerWidth <= 768;
+}
+
+function closeMobileDrawer() {
+  $("sidePane").classList.remove("drawer-open");
+  $("sideBackdrop").classList.remove("drawer-open");
+}
+
+function pad2(n) {
+  return n < 10 ? "0" + n : String(n);
+}
+
+function fmtTime(s) {
+  var h = Math.floor(s / 3600);
+  var m = Math.floor((s % 3600) / 60);
+  var sec = s % 60;
+  return pad2(h) + ":" + pad2(m) + ":" + pad2(sec);
+}
+
+function fmtQ(s) {
+  return pad2(Math.floor(s / 60)) + ":" + pad2(s % 60);
+}
+
+function stateOf(i) {
+  if (!visited[i]) return "nv";
+  var answered = saved[i] !== null;
+  if (answered && marked[i]) return "am";
+  if (marked[i]) return "mr";
+  return answered ? "an" : "na";
+}
+
+function updateLiveScore() {
+  var r = 0;
+  var w = 0;
+  for (var i = 0; i < Q.length; i++) {
+    if (saved[i] !== null) {
+      if (saved[i] === Q[i].answer) r++;
+      else w++;
+    }
+  }
+  $("liveScore").textContent = "Score: " + (4 * r - w) + " (R:" + r + " W:" + w + ")";
+}
+
+function startTimers() {
+  clearInterval(timerId);
+  clearInterval(qTimerId);
+  timerId = setInterval(function () {
+    secondsLeft -= 1;
+    if (secondsLeft <= 0) {
+      secondsLeft = 0;
+      $("timer").textContent = "00:00:00";
+      finishExam();
+      return;
+    }
+    $("timer").textContent = fmtTime(secondsLeft);
+  }, 1000);
+  qTimerId = setInterval(function () {
+    if (!$("examView").classList.contains("active")) return;
+    qSeconds[idx] += 1;
+    $("qTimeSpent").textContent = "Q Time: " + fmtQ(qSeconds[idx]);
+  }, 1000);
+}
+
+function goTo(nextIdx) {
+  if (nextIdx < 0) nextIdx = 0;
+  if (nextIdx >= Q.length) nextIdx = Q.length - 1;
+  idx = nextIdx;
+  if (isMobileView()) {
+    closeMobileDrawer();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  render();
+}
+
+function renderFeedback() {
+  var fb = $("qFeedback");
+  fb.innerHTML = "";
+  if (saved[idx] === null) return;
+  var q = Q[idx];
+  var isRight = saved[idx] === q.answer;
+  var box = document.createElement("div");
+  box.className = "fb-box " + (isRight ? "fb-right" : "fb-wrong");
+
+  var title = document.createElement("div");
+  title.className = "fb-title";
+  title.textContent = isRight
+    ? "Correct! (+4 marks) — Option (" + LETTERS[q.answer] + ")"
+    : "Incorrect (−1 mark) — Correct Answer: (" + LETTERS[q.answer] + ") " + q.options[q.answer];
+
+  var body = document.createElement("div");
+  body.textContent = "Explanation: " + q.explanation;
+
+  box.appendChild(title);
+  box.appendChild(body);
+  fb.appendChild(box);
+}
+
+function render() {
+  visited[idx] = true;
+  var q = Q[idx];
+  $("qLabel").textContent = "Question No. " + (idx + 1) + " of " + Q.length;
+  $("qMeta").innerHTML = q.topic + " &middot; <span class='pos'>+4</span> / <span class='neg'>−1</span>";
+  $("qTimeSpent").textContent = "Q Time: " + fmtQ(qSeconds[idx]);
+  $("qStem").textContent = q.stem;
+  $("qDiagram").innerHTML = q.svg && DIAGRAMS[q.svg] ? DIAGRAMS[q.svg] : "";
+
+  var optBox = $("qOptions");
+  optBox.innerHTML = "";
+  var chosen = saved[idx];
+
+  for (var i = 0; i < q.options.length; i++) {
+    (function (optIdx) {
+      var row = document.createElement("div");
+      row.className = "opt-row";
+      if (chosen !== null) {
+        if (optIdx === q.answer) row.className += " opt-right";
+        else if (optIdx === chosen) row.className += " opt-wrong";
+      }
+      var tag = document.createElement("span");
+      tag.className = "opt-tag";
+      tag.textContent = "(" + LETTERS[optIdx] + ")";
+      var txt = document.createElement("span");
+      txt.textContent = q.options[optIdx];
+      row.appendChild(tag);
+      row.appendChild(txt);
+      row.addEventListener("click", function () {
+        saved[idx] = optIdx;
+        render();
+      });
+      optBox.appendChild(row);
+    })(i);
+  }
+
+  renderFeedback();
+  updateLiveScore();
+  renderPalette();
+}
+
+function renderPalette() {
+  var counts = { nv: 0, na: 0, an: 0, mr: 0, am: 0 };
+  var grid = $("palGrid");
+  grid.innerHTML = "";
+  for (var i = 0; i < Q.length; i++) {
+    (function (qIdx) {
+      var st = stateOf(qIdx);
+      counts[st] += 1;
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "qbtn s-" + st + (qIdx === idx ? " cur" : "");
+      b.textContent = String(qIdx + 1);
+      b.addEventListener("click", function () {
+        goTo(qIdx);
+      });
+      grid.appendChild(b);
+    })(i);
+  }
+  $("cntNv").textContent = String(counts.nv);
+  $("cntNa").textContent = String(counts.na);
+  $("cntAn").textContent = String(counts.an);
+  $("cntMr").textContent = String(counts.mr);
+  $("cntAm").textContent = String(counts.am);
+}
+
+function evalItem(i) {
+  if (saved[i] === null) return "skip";
+  return saved[i] === Q[i].answer ? "right" : "wrong";
+}
+
+function finishExam() {
+  clearInterval(timerId);
+  clearInterval(qTimerId);
+  closeMobileDrawer();
+  $("subModal").classList.remove("open");
+  $("wsStrip").classList.add("hidden");
+  $("examView").classList.remove("active");
+  $("analysisView").style.display = "block";
+
+  var totR = 0;
+  var totW = 0;
+  var totS = 0;
+  for (var i = 0; i < Q.length; i++) {
+    var r = evalItem(i);
+    if (r === "right") totR++;
+    else if (r === "wrong") totW++;
+    else totS++;
+  }
+  var acc = (totR + totW) ? ((totR / (totR + totW)) * 100).toFixed(1) + "%" : "0.0%";
+  $("summaryCards").innerHTML =
+    "<div class='stat'>Total Score<b>" + (4 * totR - totW) + " / 200</b></div>" +
+    "<div class='stat'>Right (+4)<b>" + totR + "</b></div>" +
+    "<div class='stat'>Wrong (−1)<b>" + totW + "</b></div>" +
+    "<div class='stat'>Unattempted<b>" + totS + "</b></div>" +
+    "<div class='stat'>Accuracy<b>" + acc + "</b></div>";
+
+  renderReview("all");
+}
+
+function renderReview(filter) {
+  var list = $("reviewList");
+  list.innerHTML = "";
+  for (var i = 0; i < Q.length; i++) {
+    var res = evalItem(i);
+    if (filter !== "all" && res !== filter) continue;
+    var q = Q[i];
+    var yours = saved[i] === null ? "Not attempted" : "(" + LETTERS[saved[i]] + ") " + q.options[saved[i]];
+    var correct = "(" + LETTERS[q.answer] + ") " + q.options[q.answer];
+    var badge = res === "right" ? "RIGHT (+4)" : res === "wrong" ? "WRONG (−1)" : "UNATTEMPTED (0)";
+
+    var card = document.createElement("div");
+    card.className = "rev-card " + res;
+
+    var head = document.createElement("div");
+    head.style.cssText = "display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;";
+    head.innerHTML = "<b>Q" + (i + 1) + " &middot; " + q.topic + "</b><b>" + badge + "</b>";
+
+    var stemEl = document.createElement("div");
+    stemEl.textContent = q.stem;
+
+    var diagEl = document.createElement("div");
+    if (q.svg && DIAGRAMS[q.svg]) {
+      diagEl.style.margin = "8px 0";
+      diagEl.innerHTML = DIAGRAMS[q.svg];
+    }
+
+    var ansEl = document.createElement("div");
+    ansEl.style.marginTop = "6px";
+    ansEl.innerHTML = "<b>Your answer:</b> " + yours + " &nbsp;|&nbsp; <b>Correct:</b> " + correct;
+
+    var explEl = document.createElement("div");
+    explEl.className = "expl";
+    explEl.innerHTML = "<b>Explanation:</b> " + q.explanation;
+
+    card.appendChild(head);
+    card.appendChild(stemEl);
+    if (q.svg && DIAGRAMS[q.svg]) card.appendChild(diagEl);
+    card.appendChild(ansEl);
+    card.appendChild(explEl);
+    list.appendChild(card);
+  }
+}
+
+function initCbt() {
+  $("saveNextBtn").addEventListener("click", function () {
+    marked[idx] = false;
+    goTo((idx + 1) % Q.length);
+  });
+  $("clearBtn").addEventListener("click", function () {
+    saved[idx] = null;
+    marked[idx] = false;
+    render();
+  });
+  $("markNextBtn").addEventListener("click", function () {
+    marked[idx] = true;
+    goTo((idx + 1) % Q.length);
+  });
+  $("backBtn").addEventListener("click", function () {
+    goTo(idx - 1);
+  });
+  $("nextBtn").addEventListener("click", function () {
+    goTo(idx + 1);
+  });
+  $("toggleSideBtn").addEventListener("click", function () {
+    if (isMobileView()) {
+      var open = $("sidePane").classList.toggle("drawer-open");
+      $("sideBackdrop").classList.toggle("drawer-open", open);
+    } else {
+      $("examView").classList.toggle("hide-side");
+    }
+  });
+  $("closeSideBtn").addEventListener("click", closeMobileDrawer);
+  $("sideBackdrop").addEventListener("click", closeMobileDrawer);
+  window.addEventListener("resize", function () {
+    if (!isMobileView()) closeMobileDrawer();
+  });
+
+  $("qpBtn").addEventListener("click", function () {
+    var html = "";
+    for (var i = 0; i < Q.length; i++) {
+      html += "<p><b>Q" + (i + 1) + " (" + Q[i].topic + "):</b> " + Q[i].stem + "</p>";
+    }
+    $("qpBody").innerHTML = html;
+    $("qpModal").classList.add("open");
+  });
+  $("closeQpBtn").addEventListener("click", function () {
+    $("qpModal").classList.remove("open");
+  });
+
+  $("openSubmitBtn").addEventListener("click", function () {
+    closeMobileDrawer();
+    var c = { nv: 0, na: 0, an: 0, mr: 0, am: 0 };
+    for (var i = 0; i < Q.length; i++) c[stateOf(i)] += 1;
+    $("subSummary").innerHTML =
+      "<div class='table-wrap'><table><thead><tr><th>Answered</th><th>Answered &amp; Marked</th><th>Marked Only</th><th>Not Answered</th><th>Not Visited</th></tr></thead>" +
+      "<tbody><tr><td>" + c.an + "</td><td>" + c.am + "</td><td>" + c.mr + "</td><td>" + c.na + "</td><td>" + c.nv + "</td></tr></tbody></table></div>";
+    $("subModal").classList.add("open");
+  });
+  $("cancelSubBtn").addEventListener("click", function () {
+    $("subModal").classList.remove("open");
+  });
+  $("confirmSubBtn").addEventListener("click", finishExam);
+
+  var filterBtns = document.querySelectorAll("[data-filter]");
+  for (var f = 0; f < filterBtns.length; f++) {
+    (function (btn) {
+      btn.addEventListener("click", function () {
+        for (var j = 0; j < filterBtns.length; j++) filterBtns[j].classList.remove("btn-blue");
+        btn.classList.add("btn-blue");
+        renderReview(btn.getAttribute("data-filter"));
+      });
+    })(filterBtns[f]);
+  }
+
+  $("pdfBtn").addEventListener("click", function () {
+    try {
+      for (var j = 0; j < filterBtns.length; j++) {
+        filterBtns[j].classList.toggle("btn-blue", filterBtns[j].getAttribute("data-filter") === "all");
+      }
+      renderReview("all");
+      var prev = document.title;
+      document.title = "neet-pg-neoplasia-50q-analysis";
+      window.addEventListener("afterprint", function () {
+        document.title = prev;
+      }, { once: true });
+      window.print();
+    } catch (err) {
+      console.error("Print failed:", err);
+    }
+  });
+
+  $("restartBtn").addEventListener("click", function () {
+    for (var i = 0; i < Q.length; i++) {
+      saved[i] = null;
+      marked[i] = false;
+      visited[i] = false;
+      qSeconds[i] = 0;
+    }
+    secondsLeft = 60 * 60;
+    $("timer").textContent = fmtTime(secondsLeft);
+    $("analysisView").style.display = "none";
+    $("wsStrip").classList.remove("hidden");
+    $("examView").classList.add("active");
+    goTo(0);
+    startTimers();
+  });
+
+  goTo(0);
+  startTimers();
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initCbt);
+} else {
+  initCbt();
+}
+</script>
+</body>
+</html>
