@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Redirecting… | OlympiadQuiz</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<style>
+  body{margin:0;font:15px/1.5 'Poppins',system-ui,sans-serif;background:#f1f5f9;color:#0f172a;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+  .box{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:40px 30px;max-width:460px;text-align:center;box-shadow:0 10px 25px rgba(0,0,0,.06)}
+  .spin{width:40px;height:40px;border:4px solid #ede9fe;border-top-color:#7c3aed;border-radius:50%;margin:0 auto 18px;animation:sp 0.8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  h1{font-size:1.2rem;margin:0 0 10px}
+  p{color:#475569;margin:0 0 18px}
+  a.back{display:inline-block;background:#7c3aed;color:#fff;text-decoration:none;font-weight:700;padding:10px 20px;border-radius:10px}
+</style>
+</head>
+<body>
+<div class="box" id="status">
+  <div class="spin"></div>
+  <h1>Redirecting you to the magazine…</h1>
+  <p>One moment please.</p>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyB49W61ggHHJcAJ5WyYTmX13I8NofsggSY",
+    authDomain: "olympiad-portal-d2a5e.firebaseapp.com",
+    projectId: "olympiad-portal-d2a5e",
+    storageBucket: "olympiad-portal-d2a5e.firebasestorage.app",
+    messagingSenderId: "341855557503",
+    appId: "1:341855557503:web:5cb0c3a9ee424a6db0ec4a"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+function showError(message) {
+  document.getElementById("status").innerHTML = `
+    <h1>Link not found</h1>
+    <p>${message}</p>
+    <a class="back" href="/">&larr; Back to Home</a>
+  `;
+}
+
+const code = new URLSearchParams(window.location.search).get("c");
+if (!code) {
+  showError("No short code was given in this link.");
+} else {
+  try {
+    const snap = await getDoc(doc(db, "magazines", code));
+    if (!snap.exists()) {
+      showError("This link may be incorrect or the magazine was removed.");
+    } else {
+      window.location.replace(`flipbook.html?id=${encodeURIComponent(code)}`);
+    }
+  } catch (e) {
+    console.error(e);
+    showError("Something went wrong. Please try again later.");
+  }
+}
+</script>
+</body>
+</html>

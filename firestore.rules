@@ -286,6 +286,14 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // ========================
+    // 23. Magazines (PDF flipbook + short link + QR feature)
+    // ========================
+    match /magazines/{shortCode} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
   }
 }
 

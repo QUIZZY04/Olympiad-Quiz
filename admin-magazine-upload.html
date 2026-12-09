@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<title>Upload Magazine (Admin Only)</title>
+<link rel="canonical" href="https://olympiadquiz.org/admin-magazine-upload.html">
+<style>
+    body{background:#f8fafc;color:#111827;font-family:'Poppins', sans-serif;padding:30px;max-width:760px;margin:0 auto;
+        background-image:
+            radial-gradient(circle at 0% 0%, rgba(124, 58, 237, 0.05) 0%, transparent 50%),
+            radial-gradient(circle at 100% 100%, rgba(124, 58, 237, 0.05) 0%, transparent 50%);
+        background-attachment: fixed;}
+    h1, h2{font-weight: 800; margin-bottom: 10px;}
+    #userInfo{color:#64748b;margin-bottom:20px;}
+    label{display:block;font-weight:700;font-size:13px;color:#334155;margin:16px 0 6px;text-transform:uppercase;letter-spacing:.4px}
+    input[type=text]{width:100%;padding:11px 13px;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;font-family:inherit}
+    button{padding:12px 20px;background:#7c3aed;border:none;margin-top:18px;margin-right:10px;cursor:pointer;font-weight:bold;border-radius:8px;color:white;transition:0.2s;font-family:inherit;font-size:14px}
+    button:hover{opacity:0.9;transform:translateY(-1px)}
+    button.danger{background:#dc2626}
+    button.secondary{background:#0f172a}
+    #status{margin-top:15px;font-weight:bold}
+    .card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:20px;margin-top:16px}
+    .progress-wrap{background:#e2e8f0;border-radius:999px;height:10px;margin-top:14px;overflow:hidden;display:none}
+    .progress-bar{background:#7c3aed;height:100%;width:0%;transition:width .2s}
+    .result{display:none;margin-top:16px;border:1px solid #e9d5ff;background:#faf5ff;border-radius:12px;padding:18px}
+    .result .linkrow{display:flex;gap:8px;align-items:center;margin:8px 0}
+    .result input{flex:1;background:#fff}
+    .result #rQr{margin-top:10px;border:1px solid #e2e8f0;border-radius:10px;padding:8px;background:#fff;display:inline-block}
+    .list-item{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:14px 0;border-bottom:1px solid #f1f5f9}
+    .list-item:last-child{border-bottom:none}
+    .list-item .meta{font-size:12.5px;color:#64748b;margin-top:4px}
+    .list-item .links a{display:block;font-size:12.5px;color:#7c3aed;margin-top:2px}
+    .actions{display:flex;flex-direction:column;gap:6px}
+</style>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+
+<h1>📖 Upload Magazine (Admin Only)</h1>
+<p id="userInfo">Verifying session...</p>
+
+<div class="card">
+    <h2>New Magazine</h2>
+    <label>Title</label>
+    <input type="text" id="fTitle" placeholder="e.g. OlympiadQuiz Monthly — December 2026">
+
+    <label>Issue / Month (optional)</label>
+    <input type="text" id="fIssue" placeholder="e.g. December 2026">
+
+    <label>PDF File (max 100 MB)</label>
+    <input type="file" id="fFile" accept="application/pdf,.pdf">
+
+    <div class="progress-wrap" id="progressWrap"><div class="progress-bar" id="progressBar"></div></div>
+
+    <div>
+        <button onclick="uploadMagazine()">Upload Magazine</button>
+    </div>
+    <div id="status"></div>
+
+    <div class="result" id="result">
+        <h2 style="margin-top:0">✅ Ready to share</h2>
+        <div class="linkrow">
+            <label style="margin:0;min-width:90px">Flipbook</label>
+            <input type="text" id="rFlipLink" readonly>
+            <button class="secondary" onclick="copyField('rFlipLink')">Copy</button>
+        </div>
+        <div class="linkrow">
+            <label style="margin:0;min-width:90px">Short link</label>
+            <input type="text" id="rShortLink" readonly>
+            <button class="secondary" onclick="copyField('rShortLink')">Copy</button>
+        </div>
+        <div id="rQr"></div>
+        <div><button onclick="downloadQr()">Download QR (PNG)</button></div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Existing Magazines</h2>
+    <div id="list">Loading…</div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, collection, getDocs, deleteDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyB49W61ggHHJcAJ5WyYTmX13I8NofsggSY",
+    authDomain: "olympiad-portal-d2a5e.firebaseapp.com",
+    projectId: "olympiad-portal-d2a5e",
+    storageBucket: "olympiad-portal-d2a5e.firebasestorage.app",
+    messagingSenderId: "341855557503",
+    appId: "1:341855557503:web:5cb0c3a9ee424a6db0ec4a"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const storage = getStorage(app);
+
+const adminEmail = "madhhu52@gmail.com";
+let currentUser = null;
+const SITE = "https://olympiadquiz.org";
+const MAX_FILE_SIZE = 100 * 1024 * 1024;
+const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O/1/I/L, avoids ambiguous QR text
+
+onAuthStateChanged(auth, (user) => {
+    if (user) {
+        const isAdmin = user.email && user.email.trim().toLowerCase() === adminEmail;
+        if (isAdmin) {
+            currentUser = user;
+            document.getElementById("userInfo").innerText = "Logged in as Admin: " + user.email;
+            loadList();
+        } else {
+            document.getElementById("status").innerText = "❌ Access denied. Redirecting...";
+            setTimeout(() => { window.location.replace("login.html"); }, 2000);
+        }
+    } else {
+        window.location.replace("login.html");
+    }
+});
+
+function randomCode(len = 6) {
+    let out = "";
+    for (let i = 0; i < len; i++) out += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+    return out;
+}
+
+async function generateUniqueCode() {
+    for (let attempt = 0; attempt < 10; attempt++) {
+        const code = randomCode();
+        const snap = await getDoc(doc(db, "magazines", code));
+        if (!snap.exists()) return code;
+    }
+    throw new Error("Could not generate a unique short code, please try again.");
+}
+
+window.copyField = function (id) {
+    const el = document.getElementById(id);
+    el.select();
+    navigator.clipboard.writeText(el.value).catch(() => {});
+};
+
+window.downloadQr = function () {
+    const canvas = document.querySelector("#rQr canvas");
+    if (!canvas) return;
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = "magazine-qr.png";
+    a.click();
+};
+
+function renderQr(containerEl, text, size = 150) {
+    containerEl.innerHTML = "";
+    new QRCode(containerEl, {
+        text,
+        width: size,
+        height: size,
+        correctLevel: QRCode.CorrectLevel.M
+    });
+}
+
+window.uploadMagazine = async function () {
+    const statusDiv = document.getElementById("status");
+    const isCurrentUserAdmin = currentUser && currentUser.email && currentUser.email.trim().toLowerCase() === adminEmail;
+    if (!isCurrentUserAdmin) {
+        statusDiv.innerText = "❌ Unauthorized: You must be logged in as " + adminEmail;
+        return;
+    }
+
+    const title = document.getElementById("fTitle").value.trim();
+    const issue = document.getElementById("fIssue").value.trim();
+    const file = document.getElementById("fFile").files[0];
+
+    if (!title) { statusDiv.innerText = "⚠️ Please enter a title."; return; }
+    if (!file) { statusDiv.innerText = "⚠️ Please choose a PDF file."; return; }
+    if (file.type !== "application/pdf") { statusDiv.innerText = "⚠️ File must be a PDF."; return; }
+    if (file.size > MAX_FILE_SIZE) {
+        statusDiv.innerText = `❌ File too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Max is 100 MB.`;
+        return;
+    }
+
+    document.getElementById("result").style.display = "none";
+
+    try {
+        statusDiv.innerText = "⏳ Preparing upload…";
+        const code = await generateUniqueCode();
+        const storagePath = `magazines/${code}/${file.name}`;
+        const storageRef = ref(storage, storagePath);
+
+        const progressWrap = document.getElementById("progressWrap");
+        const progressBar = document.getElementById("progressBar");
+        progressWrap.style.display = "block";
+
+        const uploadTask = uploadBytesResumable(storageRef, file, { contentType: "application/pdf" });
+
+        const pdfUrl = await new Promise((resolve, reject) => {
+            uploadTask.on("state_changed", (snap) => {
+                const pct = Math.round((snap.bytesTransferred / snap.totalBytes) * 100);
+                progressBar.style.width = pct + "%";
+                statusDiv.innerText = `⏳ Uploading… ${pct}%`;
+            }, reject, async () => {
+                try { resolve(await getDownloadURL(uploadTask.snapshot.ref)); }
+                catch (e) { reject(e); }
+            });
+        });
+
+        await setDoc(doc(db, "magazines", code), {
+            title,
+            issue: issue || null,
+            pdfUrl,
+            pdfPath: storagePath,
+            createdAt: serverTimestamp()
+        });
+
+        const flipLink = `${SITE}/flipbook.html?id=${code}`;
+        const shortLink = `${SITE}/m.html?c=${code}`;
+
+        document.getElementById("rFlipLink").value = flipLink;
+        document.getElementById("rShortLink").value = shortLink;
+        renderQr(document.getElementById("rQr"), shortLink, 220);
+        document.getElementById("result").style.display = "block";
+
+        statusDiv.innerText = "✅ Magazine uploaded successfully.";
+        progressWrap.style.display = "none";
+        document.getElementById("fTitle").value = "";
+        document.getElementById("fIssue").value = "";
+        document.getElementById("fFile").value = "";
+        loadList();
+    } catch (error) {
+        console.error(error);
+        statusDiv.innerText = "❌ Upload failed: " + error.message;
+    }
+};
+
+async function loadList() {
+    const listDiv = document.getElementById("list");
+    listDiv.innerText = "Loading…";
+    try {
+        const snap = await getDocs(query(collection(db, "magazines"), orderBy("createdAt", "desc")));
+        if (snap.empty) { listDiv.innerText = "No magazines uploaded yet."; return; }
+        listDiv.innerHTML = "";
+        snap.forEach(docSnap => {
+            const d = docSnap.data();
+            const code = docSnap.id;
+            const flipLink = `${SITE}/flipbook.html?id=${code}`;
+            const shortLink = `${SITE}/m.html?c=${code}`;
+
+            const row = document.createElement("div");
+            row.className = "list-item";
+            row.innerHTML = `
+                <div>
+                    <b>${d.title || "Untitled"}</b>
+                    <div class="meta">${d.issue || "—"} · code ${code}</div>
+                    <div class="links">
+                        <a href="${flipLink}" target="_blank">${flipLink}</a>
+                        <a href="${shortLink}" target="_blank">${shortLink}</a>
+                    </div>
+                </div>
+                <div class="actions">
+                    <div class="rowqr"></div>
+                    <button class="danger" onclick="deleteMagazine('${code}', '${(d.pdfPath || '').replace(/'/g, "\\'")}')">Delete</button>
+                </div>
+            `;
+            listDiv.appendChild(row);
+            renderQr(row.querySelector(".rowqr"), shortLink, 90);
+        });
+    } catch (e) {
+        listDiv.innerText = "❌ Failed to load: " + e.message;
+    }
+}
+
+window.deleteMagazine = async function (code, pdfPath) {
+    if (!confirm("Delete this magazine? This cannot be undone.")) return;
+    try {
+        if (pdfPath) {
+            try { await deleteObject(ref(storage, pdfPath)); } catch (e) { console.warn("Storage delete failed (continuing):", e); }
+        }
+        await deleteDoc(doc(db, "magazines", code));
+        loadList();
+    } catch (e) {
+        alert("❌ Delete failed: " + e.message);
+    }
+};
+</script>
+
+<!-- Deferred Analytics to eliminate Total Blocking Time -->
+<script>
+  window.addEventListener('load', function() {
+    setTimeout(function() {
+      var gt = document.createElement('script');
+      gt.async = true;
+      gt.src = 'https://www.googletagmanager.com/gtag/js?id=G-ZN5D87BQXP';
+      document.head.appendChild(gt);
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-ZN5D87BQXP');
+    }, 800);
+  });
+</script>
+</body>
+</html>
