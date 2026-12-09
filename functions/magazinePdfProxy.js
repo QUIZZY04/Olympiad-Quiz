@@ -15,7 +15,10 @@ exports.servePdf = onRequest({ cors: true }, async (req, res) => {
   }
 
   try {
-    const snap = await admin.firestore().doc(`magazines/${code}`).get();
+    const db = admin.firestore();
+    const docRef = db.collection("magazines").doc(code);
+    const snap = await docRef.get();
+
     if (!snap.exists) {
       res.status(404).send("Magazine not found.");
       return;
