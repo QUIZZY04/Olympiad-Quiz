@@ -6,7 +6,6 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Flipbook | OlympiadQuiz</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/css/page-flip.min.css">
 <style>
   *{box-sizing:border-box}
   body{margin:0;font-family:'Poppins',system-ui,sans-serif;background:#1e1b2e;color:#fff;min-height:100vh;display:flex;flex-direction:column}
@@ -74,7 +73,12 @@ function showError(message) {
 }
 
 async function renderPdfToImages(pdfUrl, onProgress) {
-  const loadingTask = pdfjsLib.getDocument(pdfUrl);
+  // Loaded through the servePdf Cloud Function proxy, not the raw Storage
+  // download URL - Firebase Storage doesn't send CORS headers on that URL,
+  // which blocks pdf.js's in-browser fetch(). The proxy streams the same
+  // file with Access-Control-Allow-Origin set. disableRange avoids the
+  // proxy needing to support HTTP range requests (it doesn't).
+  const loadingTask = pdfjsLib.getDocument({ url: pdfUrl, disableRange: true, disableStream: true });
   const pdf = await loadingTask.promise;
   const images = [];
   const TARGET_WIDTH = 1100;
@@ -114,7 +118,10 @@ if (!id) {
       dlLink.href = data.pdfUrl;
       dlLink.style.display = "inline-block";
 
-      const images = await renderPdfToImages(data.pdfUrl, (done, total) => {
+      const PDF_PROXY = "https://us-central1-olympiad-portal-d2a5e.cloudfunctions.net/servePdf";
+      const proxiedPdfUrl = `${PDF_PROXY}?code=${encodeURIComponent(id)}`;
+
+      const images = await renderPdfToImages(proxiedPdfUrl, (done, total) => {
         document.getElementById("loadingText").textContent = `Rendering page ${done} of ${total}…`;
       });
 

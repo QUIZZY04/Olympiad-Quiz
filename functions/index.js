@@ -2001,3 +2001,9 @@ exports.claimIncludedLiveTest = liveTestCredits.claimIncludedLiveTest;
 
 const userModeration = require("./userModeration");
 exports.setUserDisabledStatus = userModeration.setUserDisabledStatus;
+
+// =================================================================
+// 11. MAGAZINE FLIPBOOK PDF PROXY (CORS workaround for pdf.js)
+// =================================================================
+const magazinePdfProxy = require("./magazinePdfProxy");
+exports.servePdf = magazinePdfProxy.servePdf;
