@@ -13,6 +13,9 @@
   header h1{font-size:1rem;font-weight:700;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60vw}
   header a.dl{color:#c4b5fd;text-decoration:none;font-size:0.85rem;font-weight:600;border:1px solid #6d28d9;padding:7px 14px;border-radius:8px}
   header a.dl:hover{background:#2d1f5c}
+  header .hdr-actions{display:flex;align-items:center;gap:10px}
+  #soundBtn{background:none;border:1px solid #6d28d9;color:#c4b5fd;width:36px;height:36px;border-radius:8px;cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center}
+  #soundBtn:hover{background:#2d1f5c}
   .stage{flex:1;display:flex;align-items:center;justify-content:center;padding:20px;position:relative;min-height:60vh}
   #book{margin:0 auto}
   #loading{text-align:center;color:#ddd6fe}
@@ -29,7 +32,10 @@
 <body>
 <header>
   <h1 id="title">Loading…</h1>
-  <a class="dl" id="dlLink" href="#" target="_blank" style="display:none">⬇ Download PDF</a>
+  <div class="hdr-actions">
+    <button id="soundBtn" title="Toggle page-flip sound">🔊</button>
+    <a class="dl" id="dlLink" href="#" target="_blank" style="display:none">⬇ Download PDF</a>
+  </div>
 </header>
 
 <div class="stage">
@@ -65,6 +71,59 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+
+// Synthesized page-turn "whoosh" (bandpass-filtered noise burst) via Web
+// Audio API - no external sound file to host/license, works offline.
+let audioCtx = null;
+let soundMuted = localStorage.getItem("magazineSoundMuted") === "1";
+
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+
+function playFlipSound() {
+  if (soundMuted) return;
+  try {
+    const ctx = getAudioCtx();
+    const duration = 0.26;
+    const bufferSize = Math.floor(ctx.sampleRate * duration);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const bandpass = ctx.createBiquadFilter();
+    bandpass.type = "bandpass";
+    bandpass.Q.value = 0.8;
+    bandpass.frequency.setValueAtTime(2400, ctx.currentTime);
+    bandpass.frequency.exponentialRampToValueAtTime(700, ctx.currentTime + duration);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.45, ctx.currentTime + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+
+    noise.connect(bandpass);
+    bandpass.connect(gain);
+    gain.connect(ctx.destination);
+
+    noise.start();
+    noise.stop(ctx.currentTime + duration);
+  } catch (e) { /* Web Audio unsupported - fail silently */ }
+}
+
+const soundBtn = document.getElementById("soundBtn");
+soundBtn.textContent = soundMuted ? "🔇" : "🔊";
+soundBtn.onclick = () => {
+  soundMuted = !soundMuted;
+  localStorage.setItem("magazineSoundMuted", soundMuted ? "1" : "0");
+  soundBtn.textContent = soundMuted ? "🔇" : "🔊";
+  if (!soundMuted) getAudioCtx();
+};
 
 function showError(message) {
   document.getElementById("loadingText").parentElement.innerHTML = `
@@ -157,7 +216,7 @@ if (!id) {
         pageInfo.textContent = `${pageFlip.getCurrentPageIndex() + 1} / ${images.length}`;
       }
       updatePageInfo();
-      pageFlip.on("flip", updatePageInfo);
+      pageFlip.on("flip", () => { updatePageInfo(); playFlipSound(); });
 
       document.getElementById("prevBtn").onclick = () => pageFlip.flipPrev();
       document.getElementById("nextBtn").onclick = () => pageFlip.flipNext();
