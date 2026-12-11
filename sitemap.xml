@@ -503,12 +503,6 @@
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
-  <url>
-    <loc>https://olympiadquiz.org/jee-advanced-free-mock-test.html</loc>
-    <lastmod>2026-07-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
 
   <!-- ================= SEO Silo Hubs ================= -->
   <url>
@@ -941,12 +935,6 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://olympiadquiz.org/olympiad-practice-test.html</loc>
-    <lastmod>2026-07-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://olympiadquiz.org/jee-main-pyq.html</loc>
     <lastmod>2026-07-01</lastmod>
     <changefreq>monthly</changefreq>
@@ -1017,12 +1005,6 @@
     <lastmod>2026-07-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://olympiadquiz.org/neet-mock-test.html</loc>
-    <lastmod>2026-07-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://olympiadquiz.org/neet-physics.html</loc>

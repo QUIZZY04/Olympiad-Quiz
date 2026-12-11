@@ -26,6 +26,14 @@
       "**/node_modules/**",
       "scripts/backups/**"
     ],
+    "redirects": [
+      { "source": "/olympiad-practice-test.html", "destination": "/mock.html", "type": 301 },
+      { "source": "/sample-quiz.html", "destination": "/mock.html", "type": 301 },
+      { "source": "/study-content.html", "destination": "/study.html", "type": 301 },
+      { "source": "/jee-advanced-free-mock-test.html", "destination": "/jee-list.html", "type": 301 },
+      { "source": "/other-syllabus.html", "destination": "/olympiad-syllabus.html", "type": 301 },
+      { "source": "/pyq.html", "destination": "/sof-previous-year-questions.html", "type": 301 }
+    ],
     "headers": [
       {
         "source": "**/*.html",
