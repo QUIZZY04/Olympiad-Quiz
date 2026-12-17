@@ -21,6 +21,8 @@
   #loading{text-align:center;color:#ddd6fe}
   .spin{width:44px;height:44px;border:4px solid #4c1d95;border-top-color:#a78bfa;border-radius:50%;margin:0 auto 16px;animation:sp 0.8s linear infinite}
   @keyframes sp{to{transform:rotate(360deg)}}
+  #loadingBarWrap{width:220px;background:#2d1f5c;border-radius:999px;height:8px;margin:14px auto 0;overflow:hidden}
+  #loadingBar{background:#a78bfa;height:100%;width:0%;transition:width .2s}
   .controls{display:flex;align-items:center;justify-content:center;gap:16px;padding:14px;background:#16132a}
   .controls button{background:#2d1f5c;border:none;color:#fff;padding:10px 18px;border-radius:8px;cursor:pointer;font-weight:700;font-family:inherit}
   .controls button:hover{background:#3b2a73}
@@ -41,7 +43,8 @@
 <div class="stage">
   <div id="loading">
     <div class="spin"></div>
-    <div id="loadingText">Loading magazine…</div>
+    <div id="loadingText">Wait… Loading Magazine</div>
+    <div id="loadingBarWrap"><div id="loadingBar"></div></div>
   </div>
   <div id="book" style="display:none"></div>
 </div>
@@ -131,33 +134,34 @@ function showError(message) {
   `;
 }
 
-const TARGET_WIDTH = 1100;
-
-async function renderOnePage(pdf, pageNum) {
-  const page = await pdf.getPage(pageNum);
-  const baseViewport = page.getViewport({ scale: 1 });
-  const scale = TARGET_WIDTH / baseViewport.width;
-  const viewport = page.getViewport({ scale });
-
-  const canvas = document.createElement("canvas");
-  canvas.width = viewport.width;
-  canvas.height = viewport.height;
-  const ctx = canvas.getContext("2d");
-  await page.render({ canvasContext: ctx, viewport }).promise;
-
-  const image = canvas.toDataURL("image/jpeg", 0.85);
-  page.cleanup();
-  return image;
-}
-
-async function openPdf(pdfUrl) {
+async function renderPdfToImages(pdfUrl, onProgress) {
   // Loaded through the servePdf Cloud Function proxy, not the raw Storage
   // download URL - Firebase Storage doesn't send CORS headers on that URL,
   // which blocks pdf.js's in-browser fetch(). The proxy streams the same
   // file with Access-Control-Allow-Origin set. disableRange avoids the
   // proxy needing to support HTTP range requests (it doesn't).
   const loadingTask = pdfjsLib.getDocument({ url: pdfUrl, disableRange: true, disableStream: true });
-  return loadingTask.promise;
+  const pdf = await loadingTask.promise;
+  const images = [];
+  const TARGET_WIDTH = 1100;
+
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const baseViewport = page.getViewport({ scale: 1 });
+    const scale = TARGET_WIDTH / baseViewport.width;
+    const viewport = page.getViewport({ scale });
+
+    const canvas = document.createElement("canvas");
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    const ctx = canvas.getContext("2d");
+    await page.render({ canvasContext: ctx, viewport }).promise;
+
+    images.push(canvas.toDataURL("image/jpeg", 0.85));
+    onProgress(i, pdf.numPages);
+    page.cleanup();
+  }
+  return images;
 }
 
 const id = new URLSearchParams(window.location.search).get("id");
@@ -179,21 +183,18 @@ if (!id) {
       const PDF_PROXY = "https://us-central1-olympiad-portal-d2a5e.cloudfunctions.net/servePdf";
       const proxiedPdfUrl = `${PDF_PROXY}?code=${encodeURIComponent(id)}`;
 
-      const pdf = await openPdf(proxiedPdfUrl);
-      const totalPages = pdf.numPages;
-
-      // Render just page 1 and show it right away instead of making the
-      // user wait for every page to finish rendering - the rest render in
-      // the background below while they're already looking at the cover.
-      const firstImage = await renderOnePage(pdf, 1);
-      const images = [firstImage];
+      const loadingBar = document.getElementById("loadingBar");
+      const images = await renderPdfToImages(proxiedPdfUrl, (done, total) => {
+        document.getElementById("loadingText").textContent = `Wait… Loading Magazine (${done} / ${total})`;
+        loadingBar.style.width = Math.round((done / total) * 100) + "%";
+      });
 
       document.getElementById("loading").style.display = "none";
       const bookEl = document.getElementById("book");
       bookEl.style.display = "block";
 
       const probe = new Image();
-      probe.src = firstImage;
+      probe.src = images[0];
       await new Promise(res => { probe.onload = res; probe.onerror = res; });
       const ratio = (probe.naturalHeight && probe.naturalWidth) ? probe.naturalHeight / probe.naturalWidth : 1.33;
       const baseWidth = 480;
@@ -217,36 +218,13 @@ if (!id) {
       controls.style.display = "flex";
 
       function updatePageInfo() {
-        pageInfo.textContent = totalPages > 1
-          ? `${pageFlip.getCurrentPageIndex() + 1} / ${totalPages}`
-          : `1 / 1`;
+        pageInfo.textContent = `${pageFlip.getCurrentPageIndex() + 1} / ${images.length}`;
       }
       updatePageInfo();
       pageFlip.on("flip", () => { updatePageInfo(); playFlipSound(); });
 
       document.getElementById("prevBtn").onclick = () => pageFlip.flipPrev();
       document.getElementById("nextBtn").onclick = () => pageFlip.flipNext();
-      // Only page 1 is loaded so far - keep flipping disabled until the
-      // background render below finishes the rest, so there's nothing to
-      // flip to yet.
-      document.getElementById("prevBtn").disabled = true;
-      document.getElementById("nextBtn").disabled = true;
-
-      // Render remaining pages in the background, then hand the full set
-      // to PageFlip once - re-initializing it mid-flip would jar the user,
-      // so this swaps in silently after the last page finishes, which in
-      // practice happens well before anyone flips that far.
-      if (totalPages > 1) {
-        for (let i = 2; i <= totalPages; i++) {
-          images.push(await renderOnePage(pdf, i));
-        }
-        const currentIndex = pageFlip.getCurrentPageIndex();
-        pageFlip.loadFromImages(images);
-        pageFlip.turnToPage(currentIndex);
-        updatePageInfo();
-        document.getElementById("prevBtn").disabled = false;
-        document.getElementById("nextBtn").disabled = false;
-      }
     }
   } catch (e) {
     console.error(e);
