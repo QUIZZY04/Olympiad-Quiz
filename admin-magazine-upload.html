@@ -42,20 +42,27 @@
 <p id="userInfo">Verifying session...</p>
 
 <div class="card">
-    <h2>New Magazine</h2>
+    <h2 id="formTitle">New Magazine</h2>
+    <div id="editBanner" style="display:none;background:#faf5ff;border:1px solid #e9d5ff;border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:13px;color:#6d28d9;">
+        ✏️ Editing <b id="editBannerLabel"></b> — the QR code and short link stay the same.
+        <button type="button" class="secondary" style="margin:8px 0 0;padding:6px 12px;font-size:12px" onclick="cancelEdit()">Cancel edit</button>
+    </div>
+    <input type="hidden" id="fEditCode" value="">
+    <input type="hidden" id="fEditOldPdfPath" value="">
+
     <label>Title</label>
     <input type="text" id="fTitle" placeholder="e.g. OlympiadQuiz Monthly — December 2026">
 
     <label>Issue / Month (optional)</label>
     <input type="text" id="fIssue" placeholder="e.g. December 2026">
 
-    <label>PDF File (max 100 MB)</label>
+    <label id="fFileLabel">PDF File (max 100 MB)</label>
     <input type="file" id="fFile" accept="application/pdf,.pdf">
 
     <div class="progress-wrap" id="progressWrap"><div class="progress-bar" id="progressBar"></div></div>
 
     <div>
-        <button onclick="uploadMagazine()">Upload Magazine</button>
+        <button id="submitBtn" onclick="uploadMagazine()">Upload Magazine</button>
     </div>
     <div id="status"></div>
 
@@ -163,6 +170,49 @@ function renderQr(containerEl, text, size = 150) {
     });
 }
 
+function resetForm() {
+    document.getElementById("fEditCode").value = "";
+    document.getElementById("fEditOldPdfPath").value = "";
+    document.getElementById("formTitle").textContent = "New Magazine";
+    document.getElementById("editBanner").style.display = "none";
+    document.getElementById("fFileLabel").textContent = "PDF File (max 100 MB)";
+    document.getElementById("submitBtn").textContent = "Upload Magazine";
+    document.getElementById("fTitle").value = "";
+    document.getElementById("fIssue").value = "";
+    document.getElementById("fFile").value = "";
+}
+
+window.cancelEdit = function () {
+    resetForm();
+    document.getElementById("status").innerText = "";
+};
+
+window.editMagazine = async function (code) {
+    try {
+        const snap = await getDoc(doc(db, "magazines", code));
+        if (!snap.exists()) { alert("This magazine no longer exists."); return; }
+        const d = snap.data();
+
+        document.getElementById("fEditCode").value = code;
+        document.getElementById("fEditOldPdfPath").value = d.pdfPath || "";
+        document.getElementById("fTitle").value = d.title || "";
+        document.getElementById("fIssue").value = d.issue || "";
+        document.getElementById("fFile").value = "";
+
+        document.getElementById("formTitle").textContent = "Edit Magazine";
+        document.getElementById("editBannerLabel").textContent = d.title || "Untitled";
+        document.getElementById("editBanner").style.display = "block";
+        document.getElementById("fFileLabel").textContent = "Replace PDF File (optional — leave empty to keep the current file)";
+        document.getElementById("submitBtn").textContent = "Update Magazine";
+        document.getElementById("status").innerText = "";
+        document.getElementById("result").style.display = "none";
+
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (e) {
+        alert("❌ Failed to load magazine: " + e.message);
+    }
+};
+
 window.uploadMagazine = async function () {
     const statusDiv = document.getElementById("status");
     const isCurrentUserAdmin = currentUser && currentUser.email && currentUser.email.trim().toLowerCase() === adminEmail;
@@ -171,14 +221,17 @@ window.uploadMagazine = async function () {
         return;
     }
 
+    const editCode = document.getElementById("fEditCode").value.trim();
+    const isEdit = !!editCode;
+
     const title = document.getElementById("fTitle").value.trim();
     const issue = document.getElementById("fIssue").value.trim();
     const file = document.getElementById("fFile").files[0];
 
     if (!title) { statusDiv.innerText = "⚠️ Please enter a title."; return; }
-    if (!file) { statusDiv.innerText = "⚠️ Please choose a PDF file."; return; }
-    if (file.type !== "application/pdf") { statusDiv.innerText = "⚠️ File must be a PDF."; return; }
-    if (file.size > MAX_FILE_SIZE) {
+    if (!isEdit && !file) { statusDiv.innerText = "⚠️ Please choose a PDF file."; return; }
+    if (file && file.type !== "application/pdf") { statusDiv.innerText = "⚠️ File must be a PDF."; return; }
+    if (file && file.size > MAX_FILE_SIZE) {
         statusDiv.innerText = `❌ File too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Max is 100 MB.`;
         return;
     }
@@ -186,35 +239,45 @@ window.uploadMagazine = async function () {
     document.getElementById("result").style.display = "none";
 
     try {
-        statusDiv.innerText = "⏳ Preparing upload…";
-        const code = await generateUniqueCode();
-        const storagePath = `magazines/${code}/${file.name}`;
-        const storageRef = ref(storage, storagePath);
+        const code = isEdit ? editCode : await generateUniqueCode();
+        const docData = { title, issue: issue || null };
 
-        const progressWrap = document.getElementById("progressWrap");
-        const progressBar = document.getElementById("progressBar");
-        progressWrap.style.display = "block";
+        if (file) {
+            statusDiv.innerText = "⏳ Preparing upload…";
+            const storagePath = `magazines/${code}/${file.name}`;
+            const storageRef = ref(storage, storagePath);
 
-        const uploadTask = uploadBytesResumable(storageRef, file, { contentType: "application/pdf" });
+            const progressWrap = document.getElementById("progressWrap");
+            const progressBar = document.getElementById("progressBar");
+            progressWrap.style.display = "block";
 
-        const pdfUrl = await new Promise((resolve, reject) => {
-            uploadTask.on("state_changed", (snap) => {
-                const pct = Math.round((snap.bytesTransferred / snap.totalBytes) * 100);
-                progressBar.style.width = pct + "%";
-                statusDiv.innerText = `⏳ Uploading… ${pct}%`;
-            }, reject, async () => {
-                try { resolve(await getDownloadURL(uploadTask.snapshot.ref)); }
-                catch (e) { reject(e); }
+            const uploadTask = uploadBytesResumable(storageRef, file, { contentType: "application/pdf" });
+
+            const pdfUrl = await new Promise((resolve, reject) => {
+                uploadTask.on("state_changed", (snap) => {
+                    const pct = Math.round((snap.bytesTransferred / snap.totalBytes) * 100);
+                    progressBar.style.width = pct + "%";
+                    statusDiv.innerText = `⏳ Uploading… ${pct}%`;
+                }, reject, async () => {
+                    try { resolve(await getDownloadURL(uploadTask.snapshot.ref)); }
+                    catch (e) { reject(e); }
+                });
             });
-        });
 
-        await setDoc(doc(db, "magazines", code), {
-            title,
-            issue: issue || null,
-            pdfUrl,
-            pdfPath: storagePath,
-            createdAt: serverTimestamp()
-        });
+            docData.pdfUrl = pdfUrl;
+            docData.pdfPath = storagePath;
+            progressWrap.style.display = "none";
+
+            const oldPdfPath = document.getElementById("fEditOldPdfPath").value.trim();
+            if (isEdit && oldPdfPath && oldPdfPath !== storagePath) {
+                try { await deleteObject(ref(storage, oldPdfPath)); } catch (e) { console.warn("Old file cleanup failed (continuing):", e); }
+            }
+        } else {
+            statusDiv.innerText = "⏳ Saving…";
+        }
+
+        if (!isEdit) docData.createdAt = serverTimestamp();
+        await setDoc(doc(db, "magazines", code), docData, { merge: true });
 
         const flipLink = `${SITE}/flipbook.html?id=${code}`;
         const shortLink = `${SITE}/m.html?c=${code}`;
@@ -224,15 +287,12 @@ window.uploadMagazine = async function () {
         renderQr(document.getElementById("rQr"), shortLink, 220);
         document.getElementById("result").style.display = "block";
 
-        statusDiv.innerText = "✅ Magazine uploaded successfully.";
-        progressWrap.style.display = "none";
-        document.getElementById("fTitle").value = "";
-        document.getElementById("fIssue").value = "";
-        document.getElementById("fFile").value = "";
+        statusDiv.innerText = isEdit ? "✅ Magazine updated successfully." : "✅ Magazine uploaded successfully.";
+        resetForm();
         loadList();
     } catch (error) {
         console.error(error);
-        statusDiv.innerText = "❌ Upload failed: " + error.message;
+        statusDiv.innerText = "❌ Save failed: " + error.message;
     }
 };
 
@@ -262,6 +322,7 @@ async function loadList() {
                 </div>
                 <div class="actions">
                     <div class="rowqr"></div>
+                    <button class="secondary" onclick="editMagazine('${code}')">Edit</button>
                     <button class="danger" onclick="deleteMagazine('${code}', '${(d.pdfPath || '').replace(/'/g, "\\'")}')">Delete</button>
                 </div>
             `;
