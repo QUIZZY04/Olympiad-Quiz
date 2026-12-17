@@ -151,6 +151,23 @@ function showError(message) {
   `;
 }
 
+async function renderPageAtWidth(pdf, pageNum, targetWidth) {
+  const page = await pdf.getPage(pageNum);
+  const baseViewport = page.getViewport({ scale: 1 });
+  const scale = targetWidth / baseViewport.width;
+  const viewport = page.getViewport({ scale });
+
+  const canvas = document.createElement("canvas");
+  canvas.width = viewport.width;
+  canvas.height = viewport.height;
+  const ctx = canvas.getContext("2d");
+  await page.render({ canvasContext: ctx, viewport }).promise;
+
+  const image = canvas.toDataURL("image/jpeg", 0.9);
+  page.cleanup();
+  return image;
+}
+
 async function renderPdfToImages(pdfUrl, onProgress) {
   // Loaded through the servePdf Cloud Function proxy, not the raw Storage
   // download URL - Firebase Storage doesn't send CORS headers on that URL,
@@ -163,22 +180,10 @@ async function renderPdfToImages(pdfUrl, onProgress) {
   const TARGET_WIDTH = 1100;
 
   for (let i = 1; i <= pdf.numPages; i++) {
-    const page = await pdf.getPage(i);
-    const baseViewport = page.getViewport({ scale: 1 });
-    const scale = TARGET_WIDTH / baseViewport.width;
-    const viewport = page.getViewport({ scale });
-
-    const canvas = document.createElement("canvas");
-    canvas.width = viewport.width;
-    canvas.height = viewport.height;
-    const ctx = canvas.getContext("2d");
-    await page.render({ canvasContext: ctx, viewport }).promise;
-
-    images.push(canvas.toDataURL("image/jpeg", 0.85));
+    images.push(await renderPageAtWidth(pdf, i, TARGET_WIDTH));
     onProgress(i, pdf.numPages);
-    page.cleanup();
   }
-  return images;
+  return { pdf, images };
 }
 
 const id = new URLSearchParams(window.location.search).get("id");
@@ -201,7 +206,7 @@ if (!id) {
       const proxiedPdfUrl = `${PDF_PROXY}?code=${encodeURIComponent(id)}`;
 
       const loadingBar = document.getElementById("loadingBar");
-      const images = await renderPdfToImages(proxiedPdfUrl, (done, total) => {
+      const { pdf, images } = await renderPdfToImages(proxiedPdfUrl, (done, total) => {
         document.getElementById("loadingText").textContent = `Wait… Loading Magazine (${done} / ${total})`;
         loadingBar.style.width = Math.round((done / total) * 100) + "%";
       });
@@ -256,6 +261,9 @@ if (!id) {
 
       let zScale = 1, zX = 0, zY = 0;
       const MIN_SCALE = 1, MAX_SCALE = 4;
+      const HIGH_RES_WIDTH = 2400; // sharper than the 1100px flipbook thumbnail, rendered on demand
+      const highResCache = new Map();
+      let zoomOpenToken = 0;
 
       function applyZoomTransform() {
         zoomImg.style.transform = `translate(${zX}px, ${zY}px) scale(${zScale})`;
@@ -275,12 +283,31 @@ if (!id) {
         applyZoomTransform();
       }
 
-      function openZoom() {
-        zoomImg.src = images[pageFlip.getCurrentPageIndex()];
+      async function openZoom() {
+        const pageIndex = pageFlip.getCurrentPageIndex();
+        const token = ++zoomOpenToken;
+
+        // Show the low-res flipbook image immediately so there's no wait,
+        // then swap in a sharper render of just this one page once ready -
+        // the flipbook thumbnails are capped at 1100px wide, which looks
+        // soft once the user actually zooms in to read fine text.
+        zoomImg.src = images[pageIndex];
         resetZoom();
         zoomOverlay.classList.add("open");
         zoomHint.style.display = "block";
         setTimeout(() => { zoomHint.style.display = "none"; }, 2500);
+
+        if (highResCache.has(pageIndex)) {
+          zoomImg.src = highResCache.get(pageIndex);
+          return;
+        }
+        try {
+          const highRes = await renderPageAtWidth(pdf, pageIndex + 1, HIGH_RES_WIDTH);
+          highResCache.set(pageIndex, highRes);
+          if (token === zoomOpenToken) zoomImg.src = highRes;
+        } catch (e) {
+          console.warn("High-res zoom render failed, keeping lower-res image:", e);
+        }
       }
 
       function closeZoom() {
