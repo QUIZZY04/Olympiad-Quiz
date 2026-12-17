@@ -23,22 +23,11 @@
   <p>One moment please.</p>
 </div>
 
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-
-const firebaseConfig = {
-    apiKey: "AIzaSyB49W61ggHHJcAJ5WyYTmX13I8NofsggSY",
-    authDomain: "olympiad-portal-d2a5e.firebaseapp.com",
-    projectId: "olympiad-portal-d2a5e",
-    storageBucket: "olympiad-portal-d2a5e.firebasestorage.app",
-    messagingSenderId: "341855557503",
-    appId: "1:341855557503:web:5cb0c3a9ee424a6db0ec4a"
-};
-
-const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
-
+<script>
+// No Firestore existence check here - flipbook.html already validates the
+// id and shows its own "not found" error, so checking twice only added a
+// full Firebase SDK load + a database round trip to every QR scan before
+// the redirect could even happen. Skip straight there.
 function showError(message) {
   document.getElementById("status").innerHTML = `
     <h1>Link not found</h1>
@@ -51,17 +40,7 @@ const code = new URLSearchParams(window.location.search).get("c");
 if (!code) {
   showError("No short code was given in this link.");
 } else {
-  try {
-    const snap = await getDoc(doc(db, "magazines", code));
-    if (!snap.exists()) {
-      showError("This link may be incorrect or the magazine was removed.");
-    } else {
-      window.location.replace(`flipbook.html?id=${encodeURIComponent(code)}`);
-    }
-  } catch (e) {
-    console.error(e);
-    showError("Something went wrong. Please try again later.");
-  }
+  window.location.replace(`flipbook.html?id=${encodeURIComponent(code)}`);
 }
 </script>
 </body>
