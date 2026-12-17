@@ -29,12 +29,21 @@
   .controls button:disabled{opacity:.4;cursor:default}
   #pageInfo{font-weight:700;color:#ddd6fe;min-width:90px;text-align:center}
   .err a{color:#c4b5fd}
+  #zoomBtn{background:none;border:1px solid #6d28d9;color:#c4b5fd;width:36px;height:36px;border-radius:8px;cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center}
+  #zoomBtn:hover{background:#2d1f5c}
+  #zoomOverlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:1000;overflow:hidden;touch-action:none}
+  #zoomOverlay.open{display:flex}
+  #zoomStage{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;width:100%;height:100%}
+  #zoomImg{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;user-select:none;-webkit-user-drag:none;will-change:transform}
+  #zoomClose{position:absolute;top:14px;right:14px;background:#2d1f5c;border:1px solid #6d28d9;color:#fff;width:40px;height:40px;border-radius:50%;cursor:pointer;font-size:1.2rem;z-index:1001}
+  #zoomHint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);color:#c4b5fd;font-size:0.8rem;background:rgba(22,19,42,.8);padding:6px 14px;border-radius:999px;z-index:1001}
 </style>
 </head>
 <body>
 <header>
   <h1 id="title">Loading…</h1>
   <div class="hdr-actions">
+    <button id="zoomBtn" title="Magnify current page" style="display:none">🔍</button>
     <button id="soundBtn" title="Toggle page-flip sound">🔊</button>
     <a class="dl" id="dlLink" href="#" target="_blank" style="display:none">⬇ Download PDF</a>
   </div>
@@ -53,6 +62,14 @@
   <button id="prevBtn">« Prev</button>
   <span id="pageInfo">— / —</span>
   <button id="nextBtn">Next »</button>
+</div>
+
+<div id="zoomOverlay">
+  <button id="zoomClose" title="Close">✕</button>
+  <div id="zoomStage">
+    <img id="zoomImg" alt="Magnified page">
+  </div>
+  <div id="zoomHint">Pinch or double-tap to zoom · drag to pan</div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
@@ -225,6 +242,122 @@ if (!id) {
 
       document.getElementById("prevBtn").onclick = () => pageFlip.flipPrev();
       document.getElementById("nextBtn").onclick = () => pageFlip.flipNext();
+
+      // ---- Magnifier: full-screen pinch/double-tap/drag zoom on the
+      // current page image. Kept as a separate overlay rather than
+      // zooming the live book in place, since PageFlip already captures
+      // touch gestures for page-turning and would fight a pinch gesture
+      // on the same element.
+      const zoomBtn = document.getElementById("zoomBtn");
+      const zoomOverlay = document.getElementById("zoomOverlay");
+      const zoomImg = document.getElementById("zoomImg");
+      const zoomHint = document.getElementById("zoomHint");
+      zoomBtn.style.display = "flex";
+
+      let zScale = 1, zX = 0, zY = 0;
+      const MIN_SCALE = 1, MAX_SCALE = 4;
+
+      function applyZoomTransform() {
+        zoomImg.style.transform = `translate(${zX}px, ${zY}px) scale(${zScale})`;
+      }
+
+      function clampPan() {
+        // Keep the image from being dragged entirely off-screen once zoomed.
+        const stage = document.getElementById("zoomStage");
+        const maxX = (zoomImg.clientWidth * zScale - stage.clientWidth) / 2;
+        const maxY = (zoomImg.clientHeight * zScale - stage.clientHeight) / 2;
+        zX = Math.max(-Math.max(maxX, 0), Math.min(Math.max(maxX, 0), zX));
+        zY = Math.max(-Math.max(maxY, 0), Math.min(Math.max(maxY, 0), zY));
+      }
+
+      function resetZoom() {
+        zScale = 1; zX = 0; zY = 0;
+        applyZoomTransform();
+      }
+
+      function openZoom() {
+        zoomImg.src = images[pageFlip.getCurrentPageIndex()];
+        resetZoom();
+        zoomOverlay.classList.add("open");
+        zoomHint.style.display = "block";
+        setTimeout(() => { zoomHint.style.display = "none"; }, 2500);
+      }
+
+      function closeZoom() {
+        zoomOverlay.classList.remove("open");
+      }
+
+      zoomBtn.onclick = openZoom;
+      document.getElementById("zoomClose").onclick = closeZoom;
+
+      // Pinch-to-zoom + single-finger pan (touch), double-tap to toggle zoom,
+      // and mouse wheel / drag as the desktop equivalent.
+      let pointers = new Map();
+      let pinchStartDist = 0, pinchStartScale = 1;
+      let panStart = null;
+      let lastTap = 0;
+
+      function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+      zoomOverlay.addEventListener("pointerdown", (e) => {
+        zoomOverlay.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 2) {
+          const [a, b] = [...pointers.values()];
+          pinchStartDist = dist(a, b);
+          pinchStartScale = zScale;
+          panStart = null;
+        } else if (pointers.size === 1) {
+          const now = Date.now();
+          if (now - lastTap < 300) {
+            zScale = zScale > MIN_SCALE ? MIN_SCALE : 2.5;
+            zX = 0; zY = 0;
+            applyZoomTransform();
+            lastTap = 0;
+          } else {
+            lastTap = now;
+          }
+          if (zScale > MIN_SCALE) {
+            panStart = { x: e.clientX, y: e.clientY, zX, zY };
+          }
+        }
+      });
+
+      zoomOverlay.addEventListener("pointermove", (e) => {
+        if (!pointers.has(e.pointerId)) return;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (pointers.size === 2) {
+          const [a, b] = [...pointers.values()];
+          const newDist = dist(a, b);
+          if (pinchStartDist > 0) {
+            zScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, pinchStartScale * (newDist / pinchStartDist)));
+            clampPan();
+            applyZoomTransform();
+          }
+        } else if (pointers.size === 1 && panStart) {
+          zX = panStart.zX + (e.clientX - panStart.x);
+          zY = panStart.zY + (e.clientY - panStart.y);
+          clampPan();
+          applyZoomTransform();
+        }
+      });
+
+      function endPointer(e) {
+        pointers.delete(e.pointerId);
+        if (pointers.size < 2) pinchStartDist = 0;
+        if (pointers.size === 0) panStart = null;
+        if (zScale <= MIN_SCALE) { zX = 0; zY = 0; applyZoomTransform(); }
+      }
+      zoomOverlay.addEventListener("pointerup", endPointer);
+      zoomOverlay.addEventListener("pointercancel", endPointer);
+
+      zoomOverlay.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        zScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, zScale - e.deltaY * 0.0015));
+        clampPan();
+        applyZoomTransform();
+      }, { passive: false });
     }
   } catch (e) {
     console.error(e);
