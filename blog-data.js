@@ -119,7 +119,7 @@ const blogs = [
     },
     {
         title: "Top 5 Benefits of Solving Previous Year Questions (PYQs) for JEE",
-        excerpt: "Why are PYQs the secret weapon of every IIT topper? Learn how reverse engineering past NTA papers guarantees a massive boost in your JEE Main percentile.",
+        excerpt: "Why are PYQs the secret weapon of every IIT topper? Learn how reverse engineering past NTA papers can boost your JEE Main percentile.",
         date: "May 18, 2026",
         readTime: "7 min read",
         category: "Strategy",
@@ -245,7 +245,7 @@ const blogs = [
     },
     {
         title: "Decoding the Achievers Section: The Ultimate Strategy",
-        excerpt: "Learn how to systematically tackle high-weightage High-Order Thinking Skills (HOTS) questions to guarantee a top international rank.",
+        excerpt: "Learn how to systematically tackle high-weightage High-Order Thinking Skills (HOTS) questions to improve your international rank.",
         date: "April 02, 2026",
         readTime: "5 min read",
         category: "Strategy",

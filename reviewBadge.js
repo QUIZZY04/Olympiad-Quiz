@@ -13,7 +13,7 @@
  *
  *   2. [data-student-count] - visible registered-student count, from
  *      site_stats/platform (a real count() of the `users` collection).
- *      Existing hardcoded text (e.g. "100K+") stays in place as a
+ *      Existing hardcoded text (e.g. "3,300+") stays in place as a
  *      fallback if the live fetch fails or hasn't loaded yet, so the
  *      page never shows blank.
  */
@@ -89,12 +89,11 @@
       const studentCount = Number(platformSnap.data().studentCount);
       if (Number.isFinite(studentCount) && studentCount >= 1) {
         // One decimal place for thousands/millions (e.g. "3.3K+") rather
-        // than a coarse floor - still rounds to the nearest 0.1 (never
-        // inflated beyond normal rounding), just more precise than "3K+".
+        // than a coarse floor. Rounds DOWN, so "N+" is always true.
         const text = studentCount >= 1000000
-          ? `${(studentCount / 1000000).toFixed(1)}M+`
+          ? `${(Math.floor(studentCount / 100000) / 10).toFixed(1)}M+`
           : studentCount >= 1000
-            ? `${(studentCount / 1000).toFixed(1)}K+`
+            ? `${(Math.floor(studentCount / 100) / 10).toFixed(1)}K+`
             : `${studentCount}+`;
         document.querySelectorAll("[data-student-count]").forEach((el) => {
           el.textContent = text;
